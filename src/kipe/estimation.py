@@ -157,7 +157,15 @@ class Estimation:
             Returns:
                 the saved or newly computed filter estimate
             """
+
             nonlocal iteration
+            try:
+                self._parameterization.validate_physical(theta)
+            except (OverflowError, ValueError) as err:
+                if self._acceleration is None:
+                    raise
+                raise InvalidAccelerationPoint from err
+
             if iteration < self._completed_iterations:
                 result = recorded[iteration]
                 iteration += 1
@@ -190,35 +198,8 @@ class Estimation:
             for _ in range(self._completed_iterations, self._iterations):
                 theta = evaluate(theta)
         else:
-
-            def fixed_point_map(theta: NDArray_f64) -> NDArray_f64:
-                """Validate parameters and return the filter estimate in fixed coordinates.
-
-                Args:
-                    theta: starting parameters in the fixed prior coordinates
-
-                Returns:
-                    the filter estimate in the same coordinates
-
-                Raises:
-                    InvalidAccelerationPoint: if the input produces unrepresentable parameters
-                """
-                try:
-                    physical = self._parameterization.to_physical(theta)
-                    if not all(np.isfinite(value) for value in physical.values()):
-                        raise ValueError("nonfinite accelerated parameters")
-                    for parameter in self._parameterization.parameters:
-                        if (
-                            parameter.reparameterization == "log"
-                            and physical[parameter.name] == 0
-                        ):
-                            raise ValueError("log parameter underflow")
-                except (OverflowError, ValueError) as err:
-                    raise InvalidAccelerationPoint from err
-                return evaluate(theta)
-
             run_acceleration(
-                fixed_point_map,
+                evaluate,
                 self._parameterization.anchor_theta(),
                 self._acceleration,
                 self._iterations,

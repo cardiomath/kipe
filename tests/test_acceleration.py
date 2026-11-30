@@ -15,7 +15,7 @@ from ruamel.yaml import YAML
 
 from kipe import estimation
 from kipe._acceleration import InvalidAccelerationPoint, run_acceleration
-from kipe.estimation import estimate
+from kipe.estimation import Estimation, estimate
 from kipe.measurements.data import write_numpy
 from kipe.options import (
     AccelerationOptions,
@@ -123,6 +123,64 @@ def test_map_failure_is_not_hidden():
 
     with pytest.raises(ValueError, match="forward solver failed"):
         run_acceleration(evaluate, np.zeros(1), AccelerationOptions(), 2)
+
+
+@pytest.mark.parametrize("error", [ValueError("underflow"), OverflowError("overflow")])
+@pytest.mark.parametrize("accelerated", [False, True])
+def test_parameter_validation_errors_are_restartable_only_with_acceleration(
+    monkeypatch, error, accelerated
+):
+    """Translate validation failures only when an acceleration restart can handle them."""
+    estimation = object.__new__(Estimation)
+    estimation._log_setup = lambda: None
+    estimation._history = SimpleNamespace(steps=[])
+    estimation._completed_iterations = 0
+    estimation._iterations = 2
+    estimation._acceleration = AccelerationOptions() if accelerated else None
+
+    def validate_physical(theta):
+        raise error
+
+    estimation._parameterization = SimpleNamespace(
+        anchor_theta=lambda: np.zeros(1), validate_physical=validate_physical
+    )
+    monkeypatch.setattr(
+        "kipe.estimation.run_acceleration",
+        lambda evaluate, *_: evaluate(np.zeros(1)),
+    )
+
+    expected = InvalidAccelerationPoint if accelerated else type(error)
+    with pytest.raises(expected) as exc_info:
+        estimation.run()
+    if accelerated:
+        assert exc_info.value.__cause__ is error
+    else:
+        assert exc_info.value is error
+
+
+@pytest.mark.parametrize("error", [ValueError("solver failed"), OverflowError("solver failed")])
+def test_solver_errors_are_not_invalid_acceleration_points(monkeypatch, error):
+    """Leave genuine forward-solver failures outside the validation restart handler."""
+    estimation = object.__new__(Estimation)
+    estimation._log_setup = lambda: None
+    estimation._history = SimpleNamespace(steps=[])
+    estimation._completed_iterations = 0
+    estimation._iterations = 2
+    estimation._acceleration = AccelerationOptions()
+    estimation._parameterization = SimpleNamespace(
+        anchor_theta=lambda: np.zeros(1), validate_physical=lambda theta: None
+    )
+
+    def assimilate(theta, iteration):
+        raise error
+
+    estimation._assimilate = assimilate
+    monkeypatch.setattr(
+        "kipe.estimation.run_acceleration", lambda evaluate, *_: evaluate(np.zeros(1))
+    )
+    with pytest.raises(type(error)) as exc_info:
+        estimation.run()
+    assert exc_info.value is error
 
 
 def test_linear_least_squares_matches_scipy():

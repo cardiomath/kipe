@@ -527,8 +527,7 @@ class EstimationOptions:
 
     acceleration: AccelerationOptions | None = None
     """Optional SciPy-based acceleration, e.g., ``{memory: 5}``; omitted or null keeps
-    ordinary ROUKF iterations. Uses the fixed prior coordinates directly, without changing
-    the parameterization or prior covariance.
+    ordinary ROUKF iterations.
     """
 
 

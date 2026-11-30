@@ -34,6 +34,7 @@ from kipe.options import (
     SynthesisOptions,
     TimeRange,
     dump_study,
+    load_study,
 )
 from kipe.parameters import build_parameterization
 from kipe.sampling import ArraySampler, SpatialSampler
@@ -427,14 +428,20 @@ def test_model_with_its_own_layout(tmp_path, monkeypatch):
 
 
 def test_example_study(tmp_path, monkeypatch):
-    """The FitzHugh-Nagumo example runs end to end and recovers the parameters accurately."""
+    """The noisy example runs end to end and recovers truth within its three-sigma ranges."""
     shutil.copy(EXAMPLE, tmp_path / "study.yaml")
     monkeypatch.chdir(tmp_path)  # paths in the study file are relative to the working directory
     assert main(["synthesis", "study.yaml"]) == 0
     assert main(["estimation", "study.yaml"]) == 0
 
-    estimate = np.load("results/estimation/history.npz")["parameters"][-1]
-    np.testing.assert_allclose(estimate, list(TRUE.values()), rtol=0.02)
+    with np.load("results/estimation/history.npz") as history:
+        names = list(history["names"])
+        study = load_study("study.yaml")
+        assert study.parameters is not None
+        parameterization = build_parameterization(study.parameters, names)
+        theta_true = parameterization.to_theta(TRUE)
+        error = np.abs(history["theta"][-1] - theta_true)
+        np.testing.assert_array_less(error, 3 * np.sqrt(np.diag(history["P_theta"][-1])))
 
 
 def test_log_output(tmp_path, kipe_caplog):

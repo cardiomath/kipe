@@ -184,3 +184,39 @@ def test_derivative(reparameterization):
     theta, h = parameter.anchor_theta() + 0.3, 1e-6
     difference = (parameter.to_physical(theta + h) - parameter.to_physical(theta - h)) / (2 * h)
     assert parameter.derivative(theta) == pytest.approx(difference, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    "kind,mean,theta",
+    [("log", -3.0, 0.5), ("multiplicative", 3.0, 0.0), ("additive", 3.0, -3.0)],
+)
+def test_validate_physical_accepts_admissible_parameters(kind, mean, theta):
+    """Allow signed log parameters and zero physical values for linear parameterizations."""
+    spread = {"stddev": 0.1} if kind == "additive" else {"relative_stddev": 0.1}
+    parameterization = _build({
+        "reparameterization": kind,
+        "priors": {"a": {"mean": mean, **spread}},
+    })
+    parameterization.validate_physical(np.array([theta]))
+
+
+@pytest.mark.parametrize(
+    "kind,theta,error",
+    [
+        ("log", -1000.0, ValueError),
+        ("log", 1000.0, OverflowError),
+        ("log", np.nan, ValueError),
+        ("log", np.inf, ValueError),
+        ("multiplicative", np.inf, ValueError),
+        ("additive", np.nan, ValueError),
+    ],
+)
+def test_validate_physical_rejects_unrepresentable_parameters(kind, theta, error):
+    """Reject nonfinite physical values, log underflow and exponential overflow."""
+    spread = {"stddev": 0.1} if kind == "additive" else {"relative_stddev": 0.1}
+    parameterization = _build({
+        "reparameterization": kind,
+        "priors": {"a": {"mean": 3.0, **spread}},
+    })
+    with pytest.raises(error):
+        parameterization.validate_physical(np.array([theta]))
