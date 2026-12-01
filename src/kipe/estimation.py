@@ -148,7 +148,7 @@ class Estimation:
         recorded = {step.iteration: step.theta for step in steps}
         iteration = self._completed_iterations if self._acceleration is None else 0
 
-        def evaluate(theta: NDArray_f64) -> NDArray_f64:
+        def estimate_single_iteration(theta: NDArray_f64) -> NDArray_f64:
             """Return a saved estimate or run and save the next pass in fixed coordinates.
 
             Args:
@@ -196,10 +196,10 @@ class Estimation:
         if self._acceleration is None:
             theta = steps[-1].theta if steps else self._parameterization.anchor_theta()
             for _ in range(self._completed_iterations, self._iterations):
-                theta = evaluate(theta)
+                theta = estimate_single_iteration(theta)
         else:
             run_acceleration(
-                evaluate,
+                estimate_single_iteration,
                 self._parameterization.anchor_theta(),
                 self._acceleration,
                 self._iterations,
