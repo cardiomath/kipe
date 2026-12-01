@@ -35,4 +35,4 @@ synthesis:
 estimation:
   sigma_points: simplex
   iterations: 5  # complete ROUKF passes
-  acceleration: {}
+  acceleration: {memory: 10, regularization: 0.01}
