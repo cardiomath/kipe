@@ -78,6 +78,24 @@ def test_invalid_extrapolation_restarts_at_last_plain_output():
     np.testing.assert_allclose(np.asarray(inputs).ravel(), [0, 0.1, 0.19, 0.271])
 
 
+@pytest.mark.parametrize("evaluations", [1, 2, 3, 4, 5, 6])
+def test_restarts_respect_remaining_evaluation_budget(evaluations):
+    """Keep the exact budget through restarts, including a single remaining evaluation."""
+    accepted = []
+
+    def evaluate(x):
+        if x[0] > 0.5:
+            raise InvalidAccelerationPoint
+        accepted.append(x.copy())
+        return 0.9 * x + 0.1
+
+    run_acceleration(
+        evaluate, np.zeros(1), AccelerationOptions(memory=1, regularization=0), evaluations
+    )
+    expected = 1 - 0.9 ** np.arange(evaluations)
+    np.testing.assert_allclose(np.asarray(accepted).ravel(), expected, atol=1e-13)
+
+
 def test_invalid_fallback_is_not_retried_indefinitely():
     """Stop if the ordinary map output cannot be used as the restart input either."""
     inputs = []

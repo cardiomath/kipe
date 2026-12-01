@@ -16,10 +16,6 @@ class InvalidAccelerationPoint(Exception):
     """The map cannot be evaluated at the proposed input."""
 
 
-class _EvaluationBudgetReached(Exception):
-    """The requested number of successful map evaluations has been reached."""
-
-
 def run_acceleration(
     evaluate: Callable[[NDArray_f64], NDArray_f64],
     initial_point: NDArray_f64,
@@ -71,15 +67,12 @@ def run_acceleration(
         last_map_output = map_output.copy()
         successful_evaluations += 1
 
-        # Stop inside the evaluation to avoid an extra expensive map call or an unused step.
-        if successful_evaluations == target_evaluations:
-            raise _EvaluationBudgetReached
-
         return map_output - input_vector
 
     next_input = initial_point.copy()
     while successful_evaluations < target_evaluations:
         evaluations_before_restart = successful_evaluations
+        remaining_evaluations = target_evaluations - successful_evaluations
         try:
             anderson(
                 compute_residual,
@@ -87,11 +80,10 @@ def run_acceleration(
                 alpha=1,
                 M=options.memory,
                 w0=options.regularization,
-                iter=target_evaluations,
+                # SciPy evaluates the initial input before its first update.
+                iter=remaining_evaluations - 1,
                 line_search=None,
             )
-        except _EvaluationBudgetReached:
-            return
         except InvalidAccelerationPoint:
             if last_map_output is None or successful_evaluations == evaluations_before_restart:
                 raise
