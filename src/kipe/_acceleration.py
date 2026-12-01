@@ -88,7 +88,6 @@ def run_acceleration(
                 M=options.memory,
                 w0=options.regularization,
                 iter=target_evaluations,
-                maxiter=target_evaluations + 1,
                 line_search=None,
             )
         except _EvaluationBudgetReached:
