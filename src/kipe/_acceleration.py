@@ -20,15 +20,11 @@ class _EvaluationBudgetReached(Exception):
     """The requested number of successful map evaluations has been reached."""
 
 
-class InvalidAccelerationMapOutput(ValueError):
-    """The acceleration map returned a NaN or infinity."""
-
-
 def run_acceleration(
-    evaluate_map: Callable[[NDArray_f64], NDArray_f64],
+    evaluate: Callable[[NDArray_f64], NDArray_f64],
     initial_point: NDArray_f64,
     options: AccelerationOptions,
-    evaluations: int,
+    target_evaluations: int,
 ) -> None:
     """Run a fixed-point map x = G(x) for a fixed budget of successful evaluations.
 
@@ -37,11 +33,11 @@ def run_acceleration(
     that evaluation's output with fresh acceleration history.
 
     Args:
-        evaluate_map: Callable returning G(x); raises InvalidAccelerationPoint when x
+        evaluate: Callable returning G(x); raises InvalidAccelerationPoint when x
         is inadmissible.
         initial_point: First input vector supplied to the map.
         options: Anderson memory and regularization settings.
-        evaluations: Number of successful map calls, including the initial input.
+        target_evaluations: Number of successful map calls, including the initial input.
 
     Raises:
         InvalidAccelerationPoint: If the initial input or fallback input is inadmissible.
@@ -66,28 +62,23 @@ def run_acceleration(
 
         nonlocal successful_evaluations, last_map_output
 
-        if last_map_output is not None and np.allclose(input_vector, last_map_output):
-            # If the proposed input is identical to the last successful output, return
-            # zero residual.
-            return np.zeros_like(input_vector)
-
         if not np.all(np.isfinite(input_vector)):
             raise InvalidAccelerationPoint
-        map_output = evaluate_map(input_vector)
+        map_output = evaluate(input_vector)
 
         if not np.all(np.isfinite(map_output)):
-            raise InvalidAccelerationMapOutput
+            raise ValueError("nonfinite acceleration map output")
         last_map_output = map_output.copy()
         successful_evaluations += 1
 
         # Stop inside the evaluation to avoid an extra expensive map call or an unused step.
-        if successful_evaluations == evaluations:
+        if successful_evaluations == target_evaluations:
             raise _EvaluationBudgetReached
 
         return map_output - input_vector
 
     next_input = initial_point.copy()
-    while successful_evaluations < evaluations:
+    while successful_evaluations < target_evaluations:
         evaluations_before_restart = successful_evaluations
         try:
             anderson(
@@ -96,8 +87,8 @@ def run_acceleration(
                 alpha=1,
                 M=options.memory,
                 w0=options.regularization,
-                iter=evaluations,
-                maxiter=evaluations + 1,
+                iter=target_evaluations,
+                qmaxiter=target_evaluations + 1,
                 line_search=None,
             )
         except _EvaluationBudgetReached:
