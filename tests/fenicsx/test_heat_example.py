@@ -32,4 +32,4 @@ def test_heat_example(shared_tmp_path, monkeypatch):
 
     comm.barrier()  # rank 0 writes the history at the end
     estimate = np.load("results/estimation/history.npz")["parameters"][-1]
-    np.testing.assert_allclose(estimate, [0.1, 1.0], rtol=0.02)
+    np.testing.assert_allclose(estimate, [0.094909, 0.986484], rtol=0.02)

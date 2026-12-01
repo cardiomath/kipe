@@ -1,6 +1,5 @@
 """``kipe sensitivity``: the sensitivities and the Fisher information, from forward runs."""
 
-import shutil
 import sys
 import types
 from dataclasses import dataclass, replace
@@ -26,7 +25,9 @@ from kipe.options import (
     SensitivityOptions,
     StudyFileError,
     StudyOptions,
+    TimeRange,
     dump_study,
+    load_study,
 )
 from kipe.parameters import build_parameterization
 
@@ -373,10 +374,26 @@ def test_filter_covariance_away_from_the_truth(tmp_path, linear):
 
 
 def test_example_study(tmp_path, monkeypatch):
-    """The FitzHugh-Nagumo example: after its iterations, the filter's standard deviations are
-    within 10 % of the Bayesian Cramer-Rao bound, its correlations within 0.15: the filter is
-    consistent on this model, whose data dominate the prior."""
-    shutil.copy(EXAMPLE, tmp_path / "study.yaml")
+    """With dense, low-noise FitzHugh-Nagumo data, compare filter covariance and bounds.
+
+    This numerical consistency check requires data that dominate the prior. Keep that
+    controlled measurement setup independently of the sparser acceleration demonstration.
+    Standard deviations agree within 10 %, correlations within 0.15.
+    """
+    study = load_study(EXAMPLE)
+    times = {
+        "v": TimeRange(start=0.5, stop=20.0, step=0.5),
+        "w": TimeRange(start=0.75, stop=20.0, step=1.0),
+    }
+    study = replace(
+        study,
+        estimation=replace(study.estimation, acceleration=None),
+        measurements={
+            name: replace(options, times=times[name], noise=replace(options.noise, stddev=0.01))
+            for name, options in study.measurements.items()
+        },
+    )
+    dump_study(study, tmp_path / "study.yaml")
     monkeypatch.chdir(tmp_path)  # paths in the study file are relative to the working directory
     for command in ["synthesis", "estimation", "sensitivity"]:
         assert main([command, "study.yaml", "--log-level", "warning"]) == 0

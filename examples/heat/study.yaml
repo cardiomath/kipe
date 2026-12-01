@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=../study.schema.json
-# Heat equation twin experiment with FEniCSx (needs dolfinx). Run from this directory:
+# Heat equation twin experiment with FEniCSx (needs dolfinx).
+# Narrow priors highlight acceleration by slowing the ordinary outer iterations.
+# Run from this directory:
 #   python measurement_mesh.py  # writes data/measurement_mesh.xdmf, a coarser mesh
 #   kipe synthesis study.yaml  # generates data/u.npz on it, with the nominal parameters
 #   kipe estimation study.yaml  # estimates kappa and a from it, starting from a wrong guess
@@ -23,7 +25,7 @@ measurements:
     fields: [u]
     times: {start: 0.05, stop: 0.5, step: 0.05}
     data: {type: numpy, path: data/u.npz}
-    noise: {stddev: 0.001, seed: 0}
+    noise: {stddev: 0.01, seed: 0}
     # interpolated onto the measurement mesh; the data are in the order of its vertices
     spatial_sampling: {type: fenicsx.mesh, mesh: data/measurement_mesh.xdmf, element: P1}
 
@@ -32,4 +34,5 @@ synthesis:
 
 estimation:
   sigma_points: simplex
-  iterations: 3  # outer iterations: restart from the previous estimate
+  iterations: 5  # complete ROUKF passes
+  acceleration: {memory: 10, regularization: 0.01}
