@@ -1,5 +1,6 @@
 """``kipe sensitivity``: the sensitivities and the Fisher information, from forward runs."""
 
+import logging
 import sys
 import types
 from dataclasses import dataclass, replace
@@ -148,6 +149,18 @@ def test_linear_model(tmp_path, linear):
     np.testing.assert_array_equal(saved["fim"], result.fim)
     np.testing.assert_array_equal(saved["J_y"], result.jacobians["y"])
     assert saved["names"].tolist() == ["a", "b"]
+
+
+def test_run_logs_its_progress(tmp_path, linear, caplog):
+    """A forward run logs each measurement time it reaches."""
+    caplog.set_level(logging.INFO, logger="kipe")  # as on the command line
+    sensitivity.run(_study(tmp_path), 0)
+
+    messages = [record.getMessage() for record in caplog.records]
+    progress = [message for message in messages if message.startswith("  t = ")]
+    assert len(progress) == len(TIMES)
+    assert progress[0].endswith("(1/3)")
+    assert progress[-1].endswith("(3/3)")
 
 
 def test_evaluated_at_the_truth_in_the_filters_theta(tmp_path, linear):

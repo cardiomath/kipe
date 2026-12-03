@@ -359,9 +359,10 @@ def observe_run(
         StudyFileError: if a measurement time is before the solver's start time
     """
     values: dict[str, list[NDArray_f64]] = {name: [] for name in times}
+    schedule = measurement_schedule(times)
 
     t, state = solver.initial_state()
-    for t_k, measured in measurement_schedule(times):
+    for k, (t_k, measured) in enumerate(schedule):
         if t_k < t - time_tolerance(t):
             name = measured[0][0]
             raise StudyFileError(f"measurements.{name}: time {t_k} is before the start {t}")
@@ -374,6 +375,9 @@ def observe_run(
 
         for name, _ in measured:
             values[name].append(operators[name](state))
+
+        # the progress of a run; kipe.log has the time of each line
+        logger.info("  t = %-9.4g (%d/%d)", t_k, k + 1, len(schedule))
 
     return {name: np.array(v) for name, v in values.items()}
 
