@@ -86,13 +86,14 @@ draws the result in three panels:
   singular vector changes the predicted data by less than the noise. The shape of the decline
   says more than the condition number alone, e.g., whether only the last combination is poorly
   determined.
-- **The right singular vectors**, one row each, from the best to the worst determined
-  combination. Within a vector, entries of opposite signs mean that the data determine a
+- **The right singular vectors**, one column each, as in the log, from the best to the worst
+  determined combination. Within a vector, entries of opposite signs mean that the data determine a
   difference of these parameters. The sign of a whole vector is arbitrary: each is shown with
   its largest entry positive.
 - **The Cramér–Rao correlations.**
 
-Both heatmaps order the parameters by identifiability: first the parameter that dominates
+Both heatmaps have the parameters as rows, in the same order, by identifiability: first the
+parameter that dominates
 :math:`\bs{v}_1`, then the one of the others that dominates :math:`\bs{v}_2`, and so on. Where
 each combination is mainly one parameter, the diagonal of the singular vectors is dominant, and
 the order is the ranking from the best to the worst determined parameter: for FitzHugh–Nagumo,
