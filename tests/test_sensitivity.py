@@ -277,8 +277,9 @@ def test_plot_sensitivity_without_result(tmp_path, linear, capsys):
 
 
 def test_plot_sensitivity_vectors(tmp_path, linear):
-    """The singular vectors, one per row, each with its largest entry positive; the parameters
-    ordered by the vectors they dominate, so that the diagonal is dominant."""
+    """The singular vectors, one per column, each with its largest entry positive; the
+    parameters as rows, ordered by the vectors they dominate, so that the diagonal is
+    dominant."""
     pytest.importorskip("matplotlib")
     from matplotlib.figure import Figure
 
@@ -297,11 +298,12 @@ def test_plot_sensitivity_vectors(tmp_path, linear):
     plot_sensitivity(figure, result)
 
     vectors, correlations = figure.axes[1], figure.axes[2]
-    assert [label.get_text() for label in vectors.get_xticklabels()] == ["c", "a", "b"]
+    assert [label.get_text() for label in vectors.get_yticklabels()] == ["c", "a", "b"]
     assert [label.get_text() for label in correlations.get_yticklabels()] == ["c", "a", "b"]
 
-    drawn = np.asarray(vectors.images[0].get_array())
-    np.testing.assert_allclose(drawn, [[0.995, 0.1, 0.0], [0.0, 0.8, 0.6], [0.1, -0.59, 0.8]])
+    drawn = np.asarray(vectors.images[0].get_array())  # column i: v_i
+    v = np.array([[0.995, 0.1, 0.0], [0.0, 0.8, 0.6], [0.1, -0.59, 0.8]])  # row i: v_i
+    np.testing.assert_allclose(drawn, v.T)
 
 
 def test_plot_sensitivity_singular(tmp_path, linear):
