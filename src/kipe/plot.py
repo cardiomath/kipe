@@ -219,15 +219,17 @@ def plot_sensitivity(figure: "Figure", sensitivity: "Sensitivity") -> None:
     the condition number, and the noise floor :math:`s = 1` if it is within their range: below
     it, a unit change of :math:`\theta` along a singular vector changes the predicted data by
     less than the noise;
-    the right singular vectors :math:`\bs{v}_i`, one row each, from the best to the worst
-    determined combination of the parameters, each with its largest entry positive (the sign
-    of a whole vector is arbitrary, the signs of its entries relative to each other are not);
-    and the Cramér-Rao correlations, unless the Fisher information is singular.
+    the right singular vectors :math:`\bs{v}_i`, one column each, as in :math:`\bs{V}`, from the
+    best to the worst determined combination of the parameters, each with its largest entry
+    positive (the sign of a whole vector is arbitrary, the signs of its entries relative to each
+    other are not); and the Cramér-Rao correlations, unless the Fisher information is singular.
 
-    The heatmaps order the parameters by identifiability: first the one that dominates
-    :math:`\bs{v}_1`, then the one of the others that dominates :math:`\bs{v}_2`, and so on.
-    Where each combination is mainly one parameter, the diagonal of the singular vectors is
-    dominant, and the order is the ranking from the best to the worst determined parameter.
+    The heatmaps order the parameters by identifiability, in the same rows: first the one that
+    dominates :math:`\bs{v}_1`, then the one of the others that dominates :math:`\bs{v}_2`, and
+    so on. Where each combination is mainly one parameter, the diagonal of the singular vectors
+    is dominant, and the order is the ranking from the best to the worst determined parameter.
+    The parameter names are written horizontally in front of the rows, which leaves room for
+    long names; only the columns of the correlations repeat them, rotated if they are long.
 
     Args:
         figure: the figure to draw into
@@ -255,19 +257,20 @@ def plot_sensitivity(figure: "Figure", sensitivity: "Sensitivity") -> None:
 
     _matrix(
         vectors,
-        vectors_by_row[:, order],
+        vectors_by_row[:, order].T,  # column i: v_i, as in V
         (-1.0, 1.0),
         "RdBu_r",
-        names,
         [f"$v_{i}$" for i in index],
+        names,
     )
-    vectors.set_xlabel("parameters, by identifiability")
+    vectors.set_ylabel("parameters, by identifiability")
     vectors.set_title("right singular vectors")
 
     if np.all(np.isfinite(sensitivity.covariance)):
         correlation = sensitivity.correlation[np.ix_(order, order)]
         _matrix(correlations, correlation, (-1.0, 1.0), "RdBu_r", names, names)
-        correlations.set_xlabel("parameters, by identifiability")
+        if max(len(name) for name in names) > 3:  # long names, e.g., fsix's: rotated
+            correlations.tick_params(axis="x", labelrotation=90)
         correlations.set_title("Cramér-Rao correlations")
     else:
         correlations.axis("off")
