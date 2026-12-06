@@ -34,6 +34,7 @@ from kipe.options import (
     MeshSamplingOptions,
     PointSamplingOptions,
     StudyFileError,
+    VolumeSamplingOptions,
 )
 
 
@@ -154,7 +155,8 @@ def build_sampler(
     options: ArraySamplingOptions
     | MeshSamplingOptions
     | PointSamplingOptions
-    | DisplacedVertexSamplingOptions,
+    | DisplacedVertexSamplingOptions
+    | VolumeSamplingOptions,
     fields: list[str],
     solver: ForwardSolver,
     comm: MPI.Comm = MPI.COMM_WORLD,
@@ -198,6 +200,12 @@ def build_sampler(
             except ImportError as err:
                 raise StudyFileError(f"fenicsx.displaced_vertices needs dolfinx: {err}") from err
             sampler = build_displaced_vertex_sampler(options, fields, solver, comm)
+        case VolumeSamplingOptions():
+            try:
+                from kipe.fenicsx.sampling.volume import build_volume_sampler
+            except ImportError as err:
+                raise StudyFileError(f"fenicsx.volume needs dolfinx: {err}") from err
+            sampler = build_volume_sampler(options, fields, solver, comm)
         case _:
             assert_never(options)
     sampler.validate_layout(comm)

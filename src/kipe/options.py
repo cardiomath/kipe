@@ -362,13 +362,25 @@ class DisplacedVertexSamplingOptions:
     """
 
 
+@dataclass(frozen=True, config=_CONFIG)
+class VolumeSamplingOptions:
+    """Sample the deformed volume of a tagged cell region (FEniCSx backend)."""
+
+    type: Literal["fenicsx.volume"]
+    """Kind of spatial sampling."""
+
+    tag: int
+    """Cell tag of the region on the observed displacement field's mesh."""
+
+
 # the choices of a measurement, from the core and the backends
 
 type SpatialSamplingOptions = Annotated[
     ArraySamplingOptions
     | MeshSamplingOptions
     | PointSamplingOptions
-    | DisplacedVertexSamplingOptions,
+    | DisplacedVertexSamplingOptions
+    | VolumeSamplingOptions,
     Field(discriminator="type"),
 ]
 
