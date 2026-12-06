@@ -51,6 +51,22 @@ class SupportsFacetTags(Protocol):
         ...
 
 
+@runtime_checkable
+class SupportsCellTags(Protocol):
+    """A forward solver that provides cell tags for its state fields."""
+
+    def cell_tags(self, field: str) -> MeshTags:
+        """Return cell tags on the field's mesh, with the same MPI partition.
+
+        Args:
+            field: name of the state field identifying the mesh
+
+        Returns:
+            cell tags on the mesh of the field
+        """
+        ...
+
+
 def describe_function_space(space: fem.FunctionSpace) -> str:
     """Describe the element of a function space in a few characters, for ``kipe list-fields``.
 

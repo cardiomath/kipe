@@ -632,7 +632,8 @@
           "array": "#/$defs/ArraySamplingOptions",
           "fenicsx.displaced_vertices": "#/$defs/DisplacedVertexSamplingOptions",
           "fenicsx.mesh": "#/$defs/MeshSamplingOptions",
-          "fenicsx.points": "#/$defs/PointSamplingOptions"
+          "fenicsx.points": "#/$defs/PointSamplingOptions",
+          "fenicsx.volume": "#/$defs/VolumeSamplingOptions"
         },
         "propertyName": "type"
       },
@@ -648,6 +649,9 @@
         },
         {
           "$ref": "#/$defs/DisplacedVertexSamplingOptions"
+        },
+        {
+          "$ref": "#/$defs/VolumeSamplingOptions"
         }
       ]
     },
@@ -757,6 +761,29 @@
           "$ref": "#/$defs/DataTruthOptions"
         }
       ]
+    },
+    "VolumeSamplingOptions": {
+      "additionalProperties": false,
+      "description": "Sample the deformed volume of a tagged cell region (FEniCSx backend).",
+      "properties": {
+        "type": {
+          "const": "fenicsx.volume",
+          "description": "Kind of spatial sampling.",
+          "title": "Type",
+          "type": "string"
+        },
+        "tag": {
+          "description": "Cell tag of the region on the observed displacement field's mesh.",
+          "title": "Tag",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "tag"
+      ],
+      "title": "VolumeSamplingOptions",
+      "type": "object"
     }
   },
   "additionalProperties": false,
