@@ -125,6 +125,28 @@ The observed field must be a displacement vector with one component per spatial 
 Coordinates are returned vertex by vertex as a flat array (``x0, y0, z0, x1, y1, z1, ...`` in
 3D). Only mesh vertices are selected, including when using higher-order elements.
 
+``fenicsx.volume``
+^^^^^^^^^^^^^^^^^^
+
+Returns one scalar: the deformed volume of all cells with the selected ``tag`` in a
+three-dimensional mesh. The observed field must be a three-component displacement relative
+to the unchanged reference mesh:
+
+.. code-block:: yaml
+
+    fields: [displacement]
+    spatial_sampling:
+      type: fenicsx.volume
+      tag: 50
+
+Replace ``displacement`` with the field name exposed by your solver. The solver must provide
+``function_space(field)`` and ``cell_tags(field)`` for that field's mesh. Use a cell tag from
+the loaded mesh, not a facet tag or a geometric entity ID. All cells with that tag contribute
+to the same volume; regions to be measured separately need distinct cell tags.
+
+The result is in cubic mesh-coordinate units (e.g., cubic metres for coordinates in metres).
+The deformation must preserve orientation; inverted cells are not detected by this sampler.
+
 Another sampler? :doc:`../extending/write_a_sampler` walks through ``fenicsx.points``, step by
 step.
 

@@ -75,7 +75,9 @@ arguments can be any objects, e.g., the solver's own options.
 - **Backend capabilities.** A backend may need more from the solver: FEniCSx samplers need the
   function space of a field (:class:`kipe.fenicsx.forward_solver.SupportsFunctionSpaces`).
   Selecting vertices of tagged facets also needs the mesh's facet tags
-  (:class:`kipe.fenicsx.forward_solver.SupportsFacetTags`). The field identifies the mesh when
+  (:class:`kipe.fenicsx.forward_solver.SupportsFacetTags`). Sampling the volume of a tagged
+  region needs cell tags (:class:`kipe.fenicsx.forward_solver.SupportsCellTags`).
+  The field identifies the mesh when
   the solver has more than one.
   Such a capability is a separate protocol, so a solver without it still works with the core
   samplers.
