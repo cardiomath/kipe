@@ -390,7 +390,7 @@ class MeasurementOptions:
     """One measurement: which fields it observes, its data, and how to compare them."""
 
     fields: Annotated[list[str], Field(min_length=1)]
-    """State fields the measurement observes."""
+    """Observable fields selected from the solver's state or extra observation fields."""
 
     data: NumpyDataOptions
     """Where the measured data are: read by ``estimation``, written by ``synthesis``."""

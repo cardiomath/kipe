@@ -110,7 +110,13 @@ class ExpandingCube:
             domain, 3, cells, np.where(centers[:, 0] < 0.5, 1, 2).astype(np.int32)
         )
         self._owned = self._space.dofmap.index_map.size_local * self._space.dofmap.index_map_bs
-        self.state_spec = {"u": SimpleNamespace(local_size=self._owned, kind="distributed")}
+        self.state_spec = {"stretch": SimpleNamespace(local_size=1, kind="replicated")}
+        self.observation_spec = {
+            "u": SimpleNamespace(local_size=self._owned, kind="distributed")
+        }
+
+    def observation_fields(self):
+        return {"u": self._u.x.array[: self._owned].copy()}
 
     def function_space(self, field):
         assert field == "u"
@@ -124,14 +130,16 @@ class ExpandingCube:
         return {"rate": 0.4}
 
     def initial_state(self):
-        return 0.0, {"u": np.zeros(self._owned)}
+        self._u.x.array[:] = 0
+        return 0.0, {"stretch": np.array([0.0])}
 
     def propagate(self, t0, t1, state, parameters):
         rate = parameters.get("rate", self.nominal_parameters()["rate"])
+        stretch = state["stretch"][0] + rate * (t1 - t0)
         self._u.interpolate(
-            lambda x: np.vstack((rate * t1 * x[0], np.zeros_like(x[0]), np.zeros_like(x[0])))
+            lambda x: np.vstack((stretch * x[0], np.zeros_like(x[0]), np.zeros_like(x[0])))
         )
-        return {"u": self._u.x.array[: self._owned].copy()}
+        return {"stretch": np.array([stretch])}
 
 
 def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):
@@ -177,7 +185,9 @@ def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):
     operator = build_observation_operator("volume", study.measurements["volume"], solver)
     t0, initial = solver.initial_state()
     for rate in [prior, 0.6]:
-        predicted = operator(solver.propagate(t0, times[-1], initial, {"rate": rate}))
+        state = solver.propagate(t0, times[-1], initial, {"rate": rate})
+        assert "u" not in state
+        predicted = operator(state, solver.observation_fields())
         observed = measured[-1, operator.global_indices]
         innovation = operator.model.innovation(predicted, observed)
         expected = np.array([0.5 * times[-1] * (truth - rate)])

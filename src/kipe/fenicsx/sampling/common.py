@@ -8,7 +8,7 @@ from kipe.fenicsx.forward_solver import (
     SupportsFacetTags,
     SupportsFunctionSpaces,
 )
-from kipe.forward_solver import ForwardSolver
+from kipe.forward_solver import ForwardSolver, observable_spec
 from kipe.options import StudyFileError
 
 
@@ -34,7 +34,7 @@ def observed_function_space(
         raise StudyFileError(f"{kind} samples one field, got {', '.join(fields)}")
     (field,) = fields
 
-    if solver.state_spec[field].kind != "distributed":
+    if observable_spec(solver)[field].kind != "distributed":
         raise StudyFileError(f"{kind} needs a distributed field, {field} is replicated")
     if not isinstance(solver, SupportsFunctionSpaces):
         raise StudyFileError(

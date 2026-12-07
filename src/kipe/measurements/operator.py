@@ -11,7 +11,7 @@ from mpi4py import MPI
 import numpy as np
 
 from kipe._types import NDArray_f64, NDArray_i64
-from kipe.forward_solver import ForwardSolver, State
+from kipe.forward_solver import ForwardSolver, State, observable_spec
 from kipe.measurements.models import MeasurementModel, build_model
 from kipe.options import MeasurementOptions, StudyFileError
 from kipe.sampling import SpatialSampler, build_sampler
@@ -65,17 +65,23 @@ class ObservationOperator:
             return np.empty(0, dtype=np.int64)
         return self.model.layout(self.sampler)[1]
 
-    def __call__(self, state: State) -> NDArray_f64:
+    def __call__(
+        self, state: State, observation_fields: dict[str, NDArray_f64] | None = None
+    ) -> NDArray_f64:
         r"""Return the predicted data :math:`\hat{z} = \mathcal{H}(\chi)` of a model state.
 
         Args:
             state: the model state :math:`\chi`
+            observation_fields: extra fields collected for this state before the next solver call
 
         Returns:
             this rank's entries of the predicted data, at the positions :attr:`global_indices`
         """
         self.model.clear_prediction()
-        y = self.sampler.sample({name: state[name] for name in self.fields})
+        extra = observation_fields if observation_fields is not None else {}
+        y = self.sampler.sample({
+            name: state[name] if name in state else extra[name] for name in self.fields
+        })
 
         return self.predict(y)
 
@@ -143,7 +149,7 @@ def build_observation_operator(
         StudyFileError: if the measurement observes a field the solver does not have, or one
             its sampler cannot sample
     """
-    state_spec = solver.state_spec
+    state_spec = observable_spec(solver)
     unknown = [f for f in options.fields if f not in state_spec]
     if unknown:
         raise StudyFileError(
