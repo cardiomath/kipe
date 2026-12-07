@@ -2,12 +2,27 @@
 # Format: https://citation-file-format.github.io  — validate with `cffconvert --validate`.
 cff-version: 1.2.0
 message: "If you use kipe, please cite it using the metadata below."
-title: "kipe: Kalman-based identifiability and parameter estimation"
+title: "kipe: Kalman filtering and identifiability analysis for parameter estimation
+        of distributed dynamical systems"
 type: software
 abstract: >-
-  Identifiability and parameter estimation for PDE models: reduced-order unscented
-  Kalman filtering (ROUKF), Fisher-information sensitivity analysis and synthetic
-  observations, with an optional FEniCSx backend.
+  **kipe** is an open-source Python software package for parameter estimation and
+  identifiability analysis in distributed dynamical systems, including time-dependent
+  partial differential equation (PDE) models. It implements a derivative-free
+  estimation approach based on the reduced-order unscented Kalman filter (ROUKF),
+  requiring only forward evaluations of the underlying model and thereby avoiding the
+  need for analytical or numerical derivatives. The software provides a solver-agnostic
+  interface that enables integration with different numerical simulation frameworks,
+  together with a modular architecture for implementing custom observation operators.
+
+  In addition to parameter estimation, kipe supports the generation of synthetic
+  measurement data from model simulations or previously saved simulation checkpoints,
+  enabling the design and execution of twin experiments. Parameter identifiability can
+  be investigated using Fisher information analysis. The software also supports
+  reproducible computational workflows by keeping estimation results, logs, and run
+  provenance together. A first backend for measurements on finite element meshes is
+  provided through FEniCSx integration.
+
 license: MIT
 repository-code: "https://github.com/cardiomath/kipe"
 keywords:
@@ -15,7 +30,7 @@ keywords:
   - unscented Kalman filter
   - data assimilation
   - parameter estimation
-  - identifiability
+  - identifiability analysis
   - Fisher information
   - inverse problems
   - FEniCS
