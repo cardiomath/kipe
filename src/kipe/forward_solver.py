@@ -25,7 +25,7 @@ type Parameters = dict[str, float]
 
 
 class FieldSpec(Protocol):
-    """Layout of one state field on the current MPI rank.
+    """Layout of one field on the current MPI rank.
 
     Any object with these two attributes conforms, e.g., a solver's own frozen dataclass.
     """
@@ -123,6 +123,63 @@ class ForwardSolver(Protocol):
             ValueError: if ``t1`` cannot be reached exactly (e.g., not on a fixed time grid)
         """
         ...
+
+
+@runtime_checkable
+class SupportsObservationFields(Protocol):
+    """Extra observable fields, separate from the state needed for propagation.
+
+    ``initial_state``, ``propagate`` and ``read_checkpoint`` must update these fields
+    to match the state they return. Callers collect them before the next solver call.
+    A partial checkpoint may omit fields that were not saved.
+    """
+
+    @property
+    def observation_spec(self) -> Mapping[str, FieldSpec]:
+        """Names and rank-local layouts of extra fields, disjoint from ``state_spec``."""
+        ...
+
+    def observation_fields(self) -> dict[str, NDArray_f64]:
+        """Return extra fields for the last returned state, valid until the next solver call."""
+        ...
+
+
+def observable_spec(solver: ForwardSolver) -> dict[str, FieldSpec]:
+    """Return the layouts of state fields and optional extra observable fields.
+
+    Args:
+        solver: the forward solver
+
+    Returns:
+        field names and layouts available to measurements
+
+    Raises:
+        ValueError: if an extra observable has the name of a state field
+    """
+    spec = dict(solver.state_spec)
+    if isinstance(solver, SupportsObservationFields):
+        extra = solver.observation_spec
+        overlap = spec.keys() & extra.keys()
+        if overlap:
+            raise ValueError(
+                f"observation fields overlap state fields: {', '.join(sorted(overlap))}"
+            )
+        spec.update(extra)
+    return spec
+
+
+def get_observation_fields(solver: ForwardSolver) -> dict[str, NDArray_f64]:
+    """Collect extra observable fields immediately after a solver returns a state.
+
+    Args:
+        solver: the forward solver
+
+    Returns:
+        extra fields, or an empty mapping for solvers without this capability
+    """
+    if isinstance(solver, SupportsObservationFields):
+        return solver.observation_fields()
+    return {}
 
 
 @runtime_checkable

@@ -27,7 +27,7 @@ from mpi4py import MPI
 import numpy as np
 
 from kipe._types import NDArray_f64, NDArray_i64
-from kipe.forward_solver import FieldSpec, ForwardSolver
+from kipe.forward_solver import FieldSpec, ForwardSolver, observable_spec
 from kipe.options import (
     ArraySamplingOptions,
     DisplacedVertexSamplingOptions,
@@ -179,7 +179,7 @@ def build_sampler(
     sampler: SpatialSampler
     match options:
         case ArraySamplingOptions():
-            sampler = ArraySampler(fields, solver.state_spec, comm)
+            sampler = ArraySampler(fields, observable_spec(solver), comm)
         case MeshSamplingOptions():
             try:  # dolfinx only when a study uses it
                 from kipe.fenicsx.sampling.mesh import build_mesh_sampler

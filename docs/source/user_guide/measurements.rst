@@ -12,12 +12,15 @@ Each measurement is an entry under ``measurements`` in the study file, by name. 
    :start-at: measurements:
    :end-before: synthesis:
 
-A measurement names the state ``fields`` it observes, its ``times``, where its ``data`` are
+A measurement names the ``fields`` it observes, its ``times``, where its ``data`` are
 stored, and its ``noise``. For spatially distributed fields, it also specifies how the fields
 are brought to the measurement locations (``spatial_sampling``).
 ``kipe list-fields study.yaml`` lists the solver's fields, with their kind, size and, for a
 FEniCSx solver, their function space. :doc:`../reference/study_file` lists all keys of
 ``measurements.<name>``; this page explains how they work together.
+
+Observable fields may belong to the propagation state or be extra outputs exposed by the
+solver. Both are selected with ``fields``; no additional YAML option is needed.
 
 From the model state to the data
 --------------------------------

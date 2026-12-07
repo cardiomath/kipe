@@ -16,16 +16,16 @@ from dolfinx.mesh import MeshTags
 
 @runtime_checkable
 class SupportsFunctionSpaces(Protocol):
-    """A forward solver that provides the function spaces of its distributed state fields."""
+    """A forward solver providing function spaces for distributed observable fields."""
 
     def function_space(self, field: str) -> fem.FunctionSpace:
-        """Return the function space of a state field.
+        """Return the function space of an observable field.
 
-        The field's array (see :attr:`kipe.forward_solver.ForwardSolver.state_spec`) holds the
+        The field's array (in the state or separate observation fields) holds the
         values of the space's degrees of freedom owned by this rank, in their local order.
 
         Args:
-            field: name of the state field
+            field: name of the observable field
 
         Returns:
             the function space
@@ -35,15 +35,15 @@ class SupportsFunctionSpaces(Protocol):
 
 @runtime_checkable
 class SupportsFacetTags(Protocol):
-    """A forward solver that provides facet tags for its state fields."""
+    """A forward solver that provides facet tags for its observable fields."""
 
     def facet_tags(self, field: str) -> MeshTags:
-        """Return the mesh's facet tags for a state field.
+        """Return the mesh's facet tags for an observable field.
 
         For a solver with multiple meshes, the field identifies which mesh's tags to return.
 
         Args:
-            field: name of the state field
+            field: name of the observable field
 
         Returns:
             facet tags on the mesh, with the same MPI partition
@@ -53,13 +53,13 @@ class SupportsFacetTags(Protocol):
 
 @runtime_checkable
 class SupportsCellTags(Protocol):
-    """A forward solver that provides cell tags for its state fields."""
+    """A forward solver that provides cell tags for its observable fields."""
 
     def cell_tags(self, field: str) -> MeshTags:
         """Return cell tags on the field's mesh, with the same MPI partition.
 
         Args:
-            field: name of the state field identifying the mesh
+            field: name of the observable field identifying the mesh
 
         Returns:
             cell tags on the mesh of the field
