@@ -64,6 +64,7 @@ The runs are independent: :func:`run` computes one of them, e.g., as a task of a
 """
 
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -228,6 +229,7 @@ def run(study: StudyOptions, index: int, comm: MPI.Comm = MPI.COMM_WORLD) -> Non
         "parameters": physical,
     }
     with recorded_run(directory, study, info, comm):
+        started = time.perf_counter()
         logger.info("sensitivity run %d/%d: %s", index + 1, run_count(study), label)
         listed = ", ".join(f"{n} = {v:.6g}" for n, v in physical.items())
         logger.info("  %-14s%s", "parameters", listed)
@@ -238,7 +240,8 @@ def run(study: StudyOptions, index: int, comm: MPI.Comm = MPI.COMM_WORLD) -> Non
             path = directory / f"{measurement}.npz"
             write_data(path, operators[measurement], times[measurement], values, comm)
 
-        logger.info("  %-14s%s", "wrote", directory)
+        logger.info("%-11s%s", "data", directory)
+        logger.info("%-11s%.3g s", "run time", time.perf_counter() - started)
 
 
 def assemble(study: StudyOptions, comm: MPI.Comm = MPI.COMM_WORLD) -> Sensitivity:

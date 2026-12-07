@@ -1,5 +1,6 @@
 """``kipe sensitivity``: the sensitivities and the Fisher information, from forward runs."""
 
+import logging
 import sys
 import types
 from dataclasses import dataclass, replace
@@ -150,6 +151,18 @@ def test_linear_model(tmp_path, linear):
     assert saved["names"].tolist() == ["a", "b"]
 
 
+def test_run_logs_its_progress(tmp_path, linear, caplog):
+    """A forward run logs each measurement time it reaches."""
+    caplog.set_level(logging.INFO, logger="kipe")  # as on the command line
+    sensitivity.run(_study(tmp_path), 0)
+
+    messages = [record.getMessage() for record in caplog.records]
+    progress = [message for message in messages if message.startswith("  t = ")]
+    assert len(progress) == len(TIMES)
+    assert progress[0].endswith("(1/3)")
+    assert progress[-1].endswith("(3/3)")
+
+
 def test_evaluated_at_the_truth_in_the_filters_theta(tmp_path, linear):
     """With prior means off the truth: theta_true maps to the nominal parameters, and the
     sensitivities are with respect to the filter's theta, phi = mean * theta for
@@ -264,8 +277,9 @@ def test_plot_sensitivity_without_result(tmp_path, linear, capsys):
 
 
 def test_plot_sensitivity_vectors(tmp_path, linear):
-    """The singular vectors, one per row, each with its largest entry positive; the parameters
-    ordered by the vectors they dominate, so that the diagonal is dominant."""
+    """The singular vectors, one per column, each with its largest entry positive; the
+    parameters as rows, ordered by the vectors they dominate, so that the diagonal is
+    dominant."""
     pytest.importorskip("matplotlib")
     from matplotlib.figure import Figure
 
@@ -284,11 +298,12 @@ def test_plot_sensitivity_vectors(tmp_path, linear):
     plot_sensitivity(figure, result)
 
     vectors, correlations = figure.axes[1], figure.axes[2]
-    assert [label.get_text() for label in vectors.get_xticklabels()] == ["c", "a", "b"]
+    assert [label.get_text() for label in vectors.get_yticklabels()] == ["c", "a", "b"]
     assert [label.get_text() for label in correlations.get_yticklabels()] == ["c", "a", "b"]
 
-    drawn = np.asarray(vectors.images[0].get_array())
-    np.testing.assert_allclose(drawn, [[0.995, 0.1, 0.0], [0.0, 0.8, 0.6], [0.1, -0.59, 0.8]])
+    drawn = np.asarray(vectors.images[0].get_array())  # column i: v_i
+    v = np.array([[0.995, 0.1, 0.0], [0.0, 0.8, 0.6], [0.1, -0.59, 0.8]])  # row i: v_i
+    np.testing.assert_allclose(drawn, v.T)
 
 
 def test_plot_sensitivity_singular(tmp_path, linear):
