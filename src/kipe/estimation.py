@@ -492,7 +492,9 @@ def _table_header(names: list[str]) -> str:
     Returns:
         the header line
     """
-    return f"{'step':>6}{'time':>9}" + "".join(f"{n:>11}" for n in names) + f"{'innovation':>12}"
+    # the columns are 11 wide; a longer name gets a space before it, and the header extends
+    names_line = "".join(f" {n:>10}" for n in names)
+    return f"{'step':>6}{'time':>9}" + names_line + f"{'innovation':>12}"
 
 
 def _table_row(step: int, t: float, physical: Parameters, rms: float) -> str:

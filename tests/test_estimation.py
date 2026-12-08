@@ -14,7 +14,7 @@ from ruamel.yaml import YAML
 from kipe._history import HISTORY_FORMAT
 from kipe._yaml import write_yaml
 from kipe.cli import main
-from kipe.estimation import Estimation, estimate
+from kipe.estimation import Estimation, _table_header, estimate
 from kipe.examples.fitzhugh_nagumo import Solver
 from kipe.measurements.data import Measurement, read_numpy, write_numpy
 from kipe.measurements.models import DifferenceModel, MeasurementModel
@@ -464,6 +464,12 @@ def test_log_output(tmp_path, kipe_caplog):
     estimate = messages.index(next(m for m in messages if m.startswith("  estimate after")))
     assert messages[estimate + 1].split() == ["parameter", "estimate", "1σ", "range"]
     assert messages[estimate + 2].split()[0] == "a"
+
+
+def test_log_header_separates_long_names():
+    """Names longer than the table's columns, e.g., fsix's, stay apart in the header."""
+    names = ["solid.bc3.alpha", "solid.mat1.activation.sigma", "R"]
+    assert _table_header(names).split() == ["step", "time", *names, "innovation"]
 
 
 def test_log_level_option_overrides_study_file(tmp_path, kipe_caplog):
