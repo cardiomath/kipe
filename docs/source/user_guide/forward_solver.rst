@@ -104,7 +104,7 @@ Checking a solver
 
 - ``kipe list-parameters study.yaml`` builds the solver, checks it against the protocol, and
   lists its parameters with their nominal values; ``kipe list-fields study.yaml`` lists its
-  observable fields, including any extra observation outputs.
+  observable fields, including any algebraic fields.
 - **Statelessness** is easy to test directly: two calls of ``propagate`` from the same state
   (passed as copies, since ``propagate`` may modify it) and with the same parameters, with
   another call in between, return the same state.

@@ -72,9 +72,9 @@ arguments can be any objects, e.g., the solver's own options.
 - **Named parameters.** The solver lists what can be estimated, with nominal values. The study
   lists the estimated parameters by name, each with its prior; parameters it does not list keep
   their nominal values.
-- **Extra observation fields.** :class:`kipe.forward_solver.SupportsObservationFields`
+- **Algebraic fields.** :class:`kipe.forward_solver.SupportsAlgebraicFields`
   exposes outputs that measurements need but propagation does not carry as state. Its
-  ``observation_spec`` describes their layout; ``observation_fields()`` returns their values
+  ``algebraic_spec`` describes their layout; ``algebraic_fields()`` returns their values
   for the last state produced by ``initial_state``, ``propagate`` or ``read_checkpoint``.
   kipe collects them before the next such call, separately for every sigma point. They are
   passed explicitly to the observation operator and never added to the filter state.

@@ -27,7 +27,7 @@ class ObservationOperator:
     """
 
     fields: list[str]
-    """Names of the observed state fields."""
+    """Names of the observed state or algebraic fields."""
 
     sampler: SpatialSampler
     """The spatial sampler :math:`S`."""
@@ -66,19 +66,19 @@ class ObservationOperator:
         return self.model.layout(self.sampler)[1]
 
     def __call__(
-        self, state: State, observation_fields: dict[str, NDArray_f64] | None = None
+        self, state: State, algebraic_fields: dict[str, NDArray_f64] | None = None
     ) -> NDArray_f64:
         r"""Return the predicted data :math:`\hat{z} = \mathcal{H}(\chi)` of a model state.
 
         Args:
             state: the model state :math:`\chi`
-            observation_fields: extra fields collected for this state before the next solver call
+            algebraic_fields: fields collected for this state before the next solver call
 
         Returns:
             this rank's entries of the predicted data, at the positions :attr:`global_indices`
         """
         self.model.clear_prediction()
-        extra = observation_fields if observation_fields is not None else {}
+        extra = algebraic_fields if algebraic_fields is not None else {}
         y = self.sampler.sample({
             name: state[name] if name in state else extra[name] for name in self.fields
         })

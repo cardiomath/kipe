@@ -1,4 +1,4 @@
-"""Extra observables stay outside the propagation state throughout the measurement pipeline."""
+"""Algebraic fields stay outside the propagation state throughout the measurement pipeline."""
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +11,7 @@ import pytest
 from kipe import sensitivity
 from kipe.cli import main
 from kipe.estimation import estimate
-from kipe.forward_solver import get_observation_fields, observable_spec
+from kipe.forward_solver import get_algebraic_fields, observable_spec
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import MeasurementOptions, StudyFileError, StudyOptions, dump_study
 from kipe.synthesis import observe_checkpoints, observe_run, synthesize
@@ -20,31 +20,31 @@ COMM = MPI.COMM_WORLD
 
 
 class Solver:
-    """One evolving scalar x, and an observable 2*x that is not independently propagated."""
+    """One evolving scalar x, and an algebraic field 2*x that is not independently propagated."""
 
     def __init__(self):
         self.state_spec = {"x": SimpleNamespace(local_size=1, kind="replicated")}
-        self.observation_spec = {"twice_x": SimpleNamespace(local_size=1, kind="replicated")}
-        self._observations = {}
+        self.algebraic_spec = {"twice_x": SimpleNamespace(local_size=1, kind="replicated")}
+        self._algebraic_fields = {}
 
     def nominal_parameters(self):
         return {"rate": 1.0}
 
     def initial_state(self):
-        self._observations = {"twice_x": np.array([0.0])}
+        self._algebraic_fields = {"twice_x": np.array([0.0])}
         return 0.0, {"x": np.array([0.0])}
 
     def propagate(self, t0, t1, state, parameters):
         assert set(state) == {"x"}
         x = state["x"] + parameters.get("rate", 1.0) * (t1 - t0)
-        self._observations = {"twice_x": 2 * x}
+        self._algebraic_fields = {"twice_x": 2 * x}
         return {"x": x}
 
-    def observation_fields(self):
-        return {name: value.copy() for name, value in self._observations.items()}
+    def algebraic_fields(self):
+        return {name: value.copy() for name, value in self._algebraic_fields.items()}
 
     def read_checkpoint(self, path, t):
-        self._observations = {} if path == "missing" else {"twice_x": np.array([2 * t])}
+        self._algebraic_fields = {} if path == "missing" else {"twice_x": np.array([2 * t])}
         return {"x": np.array([t])}
 
 
@@ -57,16 +57,16 @@ def _measurement(path="unused.npz"):
     )
 
 
-def test_explicit_snapshots_prevent_stale_observations():
+def test_explicit_snapshots_prevent_stale_algebraic_fields():
     solver = Solver()
     operator = build_observation_operator("extra", _measurement(), solver)
     t, initial = solver.initial_state()
     a = solver.propagate(t, 1, initial, {"rate": 1.0})
-    saved = get_observation_fields(solver)
+    saved = get_algebraic_fields(solver)
     b = solver.propagate(t, 1, initial, {"rate": 3.0})
     np.testing.assert_allclose(operator(a, saved), np.array([2.0])[operator.global_indices])
     np.testing.assert_allclose(
-        operator(b, get_observation_fields(solver)), np.array([6.0])[operator.global_indices]
+        operator(b, get_algebraic_fields(solver)), np.array([6.0])[operator.global_indices]
     )
     with pytest.raises(KeyError, match="twice_x"):
         operator(a)  # no implicit read of the solver's latest internal field
@@ -74,14 +74,14 @@ def test_explicit_snapshots_prevent_stale_observations():
     assert set(observable_spec(solver)) == {"x", "twice_x"}
 
 
-def test_state_and_extra_names_must_be_disjoint():
+def test_state_and_algebraic_names_must_be_disjoint():
     solver = Solver()
-    solver.observation_spec = solver.state_spec
+    solver.algebraic_spec = solver.state_spec
     with pytest.raises(ValueError, match="overlap state fields"):
         observable_spec(solver)
 
 
-def test_run_and_checkpoint_observations():
+def test_run_and_checkpoint_algebraic_fields():
     solver = Solver()
     operators = {"extra": build_observation_operator("extra", _measurement(), solver)}
     times = {"extra": np.array([0.0, 1.0, 2.0])}

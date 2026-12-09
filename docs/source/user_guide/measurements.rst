@@ -19,8 +19,8 @@ are brought to the measurement locations (``spatial_sampling``).
 FEniCSx solver, their function space. :doc:`../reference/study_file` lists all keys of
 ``measurements.<name>``; this page explains how they work together.
 
-Observable fields may belong to the propagation state or be extra outputs exposed by the
-solver. Both are selected with ``fields``; no additional YAML option is needed.
+Observable fields may be state fields or algebraic fields exposed by the solver. Both are
+selected with ``fields``; no additional YAML option is needed.
 
 From the model state to the data
 --------------------------------

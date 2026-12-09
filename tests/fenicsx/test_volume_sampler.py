@@ -111,11 +111,9 @@ class ExpandingCube:
         )
         self._owned = self._space.dofmap.index_map.size_local * self._space.dofmap.index_map_bs
         self.state_spec = {"stretch": SimpleNamespace(local_size=1, kind="replicated")}
-        self.observation_spec = {
-            "u": SimpleNamespace(local_size=self._owned, kind="distributed")
-        }
+        self.algebraic_spec = {"u": SimpleNamespace(local_size=self._owned, kind="distributed")}
 
-    def observation_fields(self):
+    def algebraic_fields(self):
         return {"u": self._u.x.array[: self._owned].copy()}
 
     def function_space(self, field):
@@ -187,7 +185,7 @@ def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):
     for rate in [prior, 0.6]:
         state = solver.propagate(t0, times[-1], initial, {"rate": rate})
         assert "u" not in state
-        predicted = operator(state, solver.observation_fields())
+        predicted = operator(state, solver.algebraic_fields())
         observed = measured[-1, operator.global_indices]
         innovation = operator.model.innovation(predicted, observed)
         expected = np.array([0.5 * times[-1] * (truth - rate)])

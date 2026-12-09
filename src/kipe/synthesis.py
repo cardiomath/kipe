@@ -39,7 +39,7 @@ from kipe.forward_solver import (
     Parameters,
     SupportsCheckpoints,
     build_forward_solver,
-    get_observation_fields,
+    get_algebraic_fields,
 )
 from kipe.measurements.data import (
     Measurement,
@@ -373,9 +373,9 @@ def observe_run(
             # the start time (up to round-off): sample the initial state, no solver call
             pass
 
-        observations = get_observation_fields(solver)
+        algebraic_fields = get_algebraic_fields(solver)
         for name, _ in measured:
-            values[name].append(operators[name](state, observations))
+            values[name].append(operators[name](state, algebraic_fields))
 
     return {name: np.array(v) for name, v in values.items()}
 
@@ -418,17 +418,17 @@ def observe_checkpoints(
         except ValueError as err:
             raise StudyFileError(f"measurements.{measured[0][0]}: {err}") from err
 
-        observations = get_observation_fields(solver)
+        algebraic_fields = get_algebraic_fields(solver)
         for name, _ in measured:
             missing = [
-                f for f in operators[name].fields if f not in state and f not in observations
+                f for f in operators[name].fields if f not in state and f not in algebraic_fields
             ]
             if missing:
                 raise StudyFileError(
                     f"measurements.{name}: the checkpoint at t = {t:g} has no field "
                     f"{', '.join(missing)}"
                 )
-            values[name].append(operators[name](state, observations))
+            values[name].append(operators[name](state, algebraic_fields))
 
     return {name: np.array(v) for name, v in values.items()}
 
