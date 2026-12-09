@@ -3,8 +3,12 @@
 from dolfinx import fem
 from dolfinx.mesh import MeshTags
 
-from kipe.fenicsx.forward_solver import SupportsFacetTags, SupportsFunctionSpaces
-from kipe.forward_solver import ForwardSolver
+from kipe.fenicsx.forward_solver import (
+    SupportsCellTags,
+    SupportsFacetTags,
+    SupportsFunctionSpaces,
+)
+from kipe.forward_solver import ForwardSolver, observable_spec
 from kipe.options import StudyFileError
 
 
@@ -30,7 +34,7 @@ def observed_function_space(
         raise StudyFileError(f"{kind} samples one field, got {', '.join(fields)}")
     (field,) = fields
 
-    if solver.state_spec[field].kind != "distributed":
+    if observable_spec(solver)[field].kind != "distributed":
         raise StudyFileError(f"{kind} needs a distributed field, {field} is replicated")
     if not isinstance(solver, SupportsFunctionSpaces):
         raise StudyFileError(
@@ -58,3 +62,22 @@ def observed_facet_tags(kind: str, field: str, solver: ForwardSolver) -> MeshTag
     if not isinstance(solver, SupportsFacetTags):
         raise StudyFileError(f"{kind} needs a facet_tags method on the forward solver")
     return solver.facet_tags(field)
+
+
+def observed_cell_tags(kind: str, field: str, solver: ForwardSolver) -> MeshTags:
+    """Return the cell tags of the observed field's mesh.
+
+    Args:
+        kind: sampler type, for error messages
+        field: observed field checked by ``observed_function_space``
+        solver: solver providing ``cell_tags(field)``
+
+    Returns:
+        cell tags on the field's mesh and MPI partition
+
+    Raises:
+        StudyFileError: if the solver does not provide ``cell_tags(field)``
+    """
+    if not isinstance(solver, SupportsCellTags):
+        raise StudyFileError(f"{kind} needs a cell_tags method on the forward solver")
+    return solver.cell_tags(field)

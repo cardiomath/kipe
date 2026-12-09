@@ -17,7 +17,7 @@ import kipe
 from kipe import sensitivity
 from kipe._formatting import format_table
 from kipe.estimation import estimate
-from kipe.forward_solver import ForwardSolverError, build_forward_solver
+from kipe.forward_solver import ForwardSolverError, build_forward_solver, observable_spec
 from kipe.options import (
     StudyFileError,
     StudyOptions,
@@ -99,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     list_fields = subparsers.add_parser(
         "list-fields",
-        help="list the state fields of the forward solver, which measurements can observe",
+        help="list the fields available to measurements, including algebraic fields",
     )
     _files(list_fields.add_argument("study", type=Path, help="study file (YAML)"))
     list_fields.set_defaults(func=_list_fields)
@@ -359,7 +359,7 @@ def _list_parameters(args: argparse.Namespace) -> None:
 
 
 def _list_fields(args: argparse.Namespace) -> None:
-    """Print the solver's state fields: their kind, global size and, for a FEniCSx solver, the
+    """Print the solver's observable fields: kind, global size and, for a FEniCSx solver, the
     element of their function space.
 
     The sizes are global, the same on any number of ranks; rank 0 prints.
@@ -372,6 +372,7 @@ def _list_fields(args: argparse.Namespace) -> None:
     comm = MPI.COMM_WORLD
 
     # Only a FEniCSx solver has function spaces: import the backend for it only
+    spec_by_name = observable_spec(solver)
     spaces: dict[str, str] = {}
     if callable(getattr(solver, "function_space", None)):
         from kipe.fenicsx.forward_solver import SupportsFunctionSpaces, describe_function_space
@@ -379,12 +380,12 @@ def _list_fields(args: argparse.Namespace) -> None:
         if isinstance(solver, SupportsFunctionSpaces):
             spaces = {
                 name: describe_function_space(solver.function_space(name))
-                for name, spec in solver.state_spec.items()
+                for name, spec in spec_by_name.items()
                 if spec.kind == "distributed"
             }
 
     rows: list[tuple[str, ...]] = [("field", "kind", "size", "space")]
-    for name, spec in solver.state_spec.items():
+    for name, spec in spec_by_name.items():
         if spec.kind == "distributed":
             size = comm.allreduce(spec.local_size)
         else:

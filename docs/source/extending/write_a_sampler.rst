@@ -101,6 +101,14 @@ tags, the selected tag IDs and ``combine`` to
 This sampler uses an internal :class:`~kipe.fenicsx.sampling.points.PointSampler` to evaluate
 the displacement, then adds the selected vertices' coordinates to the sampled values.
 
+For tagged volume regions, :func:`~kipe.fenicsx.sampling.common.observed_cell_tags` checks
+``cell_tags(field)`` and returns the cell tags on the observed field's mesh.
+:func:`~kipe.fenicsx.sampling.volume.build_volume_sampler` uses this helper to construct
+:class:`~kipe.fenicsx.sampling.volume.VolumeSampler` from the selected cell tag and displacement
+function space. A solver exposes this capability through
+:class:`~kipe.fenicsx.forward_solver.SupportsCellTags`; it need not provide cell tags to use
+samplers that do not require them.
+
 kipe calls it from :func:`kipe.sampling.build_sampler`, which has one ``case`` per kind of
 sampler. A backend's sampler is imported inside its case, so that kipe works without dolfinx
 as long as no study uses it:

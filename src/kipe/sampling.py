@@ -27,13 +27,14 @@ from mpi4py import MPI
 import numpy as np
 
 from kipe._types import NDArray_f64, NDArray_i64
-from kipe.forward_solver import FieldSpec, ForwardSolver
+from kipe.forward_solver import FieldSpec, ForwardSolver, observable_spec
 from kipe.options import (
     ArraySamplingOptions,
     DisplacedVertexSamplingOptions,
     MeshSamplingOptions,
     PointSamplingOptions,
     StudyFileError,
+    VolumeSamplingOptions,
 )
 
 
@@ -154,7 +155,8 @@ def build_sampler(
     options: ArraySamplingOptions
     | MeshSamplingOptions
     | PointSamplingOptions
-    | DisplacedVertexSamplingOptions,
+    | DisplacedVertexSamplingOptions
+    | VolumeSamplingOptions,
     fields: list[str],
     solver: ForwardSolver,
     comm: MPI.Comm = MPI.COMM_WORLD,
@@ -177,7 +179,7 @@ def build_sampler(
     sampler: SpatialSampler
     match options:
         case ArraySamplingOptions():
-            sampler = ArraySampler(fields, solver.state_spec, comm)
+            sampler = ArraySampler(fields, observable_spec(solver), comm)
         case MeshSamplingOptions():
             try:  # dolfinx only when a study uses it
                 from kipe.fenicsx.sampling.mesh import build_mesh_sampler
@@ -198,6 +200,12 @@ def build_sampler(
             except ImportError as err:
                 raise StudyFileError(f"fenicsx.displaced_vertices needs dolfinx: {err}") from err
             sampler = build_displaced_vertex_sampler(options, fields, solver, comm)
+        case VolumeSamplingOptions():
+            try:
+                from kipe.fenicsx.sampling.volume import build_volume_sampler
+            except ImportError as err:
+                raise StudyFileError(f"fenicsx.volume needs dolfinx: {err}") from err
+            sampler = build_volume_sampler(options, fields, solver, comm)
         case _:
             assert_never(options)
     sampler.validate_layout(comm)
