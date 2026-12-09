@@ -214,7 +214,7 @@
       "description": "One measurement: which fields it observes, its data, and how to compare them.",
       "properties": {
         "fields": {
-          "description": "Observable fields selected from the solver's state or extra observation fields.",
+          "description": "Observable fields selected from the solver's state or algebraic fields.",
           "items": {
             "type": "string"
           },

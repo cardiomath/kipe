@@ -99,7 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     list_fields = subparsers.add_parser(
         "list-fields",
-        help="list the fields available to measurements, including extra observables",
+        help="list the fields available to measurements, including algebraic fields",
     )
     _files(list_fields.add_argument("study", type=Path, help="study file (YAML)"))
     list_fields.set_defaults(func=_list_fields)

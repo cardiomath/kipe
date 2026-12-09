@@ -126,8 +126,8 @@ class ForwardSolver(Protocol):
 
 
 @runtime_checkable
-class SupportsObservationFields(Protocol):
-    """Extra observable fields, separate from the state needed for propagation.
+class SupportsAlgebraicFields(Protocol):
+    """Algebraic fields, separate from the state needed for propagation.
 
     ``initial_state``, ``propagate`` and ``read_checkpoint`` must update these fields
     to match the state they return. Callers collect them before the next solver call.
@@ -135,17 +135,17 @@ class SupportsObservationFields(Protocol):
     """
 
     @property
-    def observation_spec(self) -> Mapping[str, FieldSpec]:
-        """Names and rank-local layouts of extra fields, disjoint from ``state_spec``."""
+    def algebraic_spec(self) -> Mapping[str, FieldSpec]:
+        """Names and rank-local layouts of algebraic fields, disjoint from ``state_spec``."""
         ...
 
-    def observation_fields(self) -> dict[str, NDArray_f64]:
-        """Return extra fields for the last returned state, valid until the next solver call."""
+    def algebraic_fields(self) -> dict[str, NDArray_f64]:
+        """Return algebraic fields for the last state, valid until the next solver call."""
         ...
 
 
 def observable_spec(solver: ForwardSolver) -> dict[str, FieldSpec]:
-    """Return the layouts of state fields and optional extra observable fields.
+    """Return the layouts of state fields and optional algebraic fields.
 
     Args:
         solver: the forward solver
@@ -154,31 +154,31 @@ def observable_spec(solver: ForwardSolver) -> dict[str, FieldSpec]:
         field names and layouts available to measurements
 
     Raises:
-        ValueError: if an extra observable has the name of a state field
+        ValueError: if an algebraic field has the name of a state field
     """
     spec = dict(solver.state_spec)
-    if isinstance(solver, SupportsObservationFields):
-        extra = solver.observation_spec
+    if isinstance(solver, SupportsAlgebraicFields):
+        extra = solver.algebraic_spec
         overlap = spec.keys() & extra.keys()
         if overlap:
             raise ValueError(
-                f"observation fields overlap state fields: {', '.join(sorted(overlap))}"
+                f"algebraic fields overlap state fields: {', '.join(sorted(overlap))}"
             )
         spec.update(extra)
     return spec
 
 
-def get_observation_fields(solver: ForwardSolver) -> dict[str, NDArray_f64]:
-    """Collect extra observable fields immediately after a solver returns a state.
+def get_algebraic_fields(solver: ForwardSolver) -> dict[str, NDArray_f64]:
+    """Collect algebraic fields immediately after a solver returns a state.
 
     Args:
         solver: the forward solver
 
     Returns:
-        extra fields, or an empty mapping for solvers without this capability
+        algebraic fields, or an empty mapping for solvers without this capability
     """
-    if isinstance(solver, SupportsObservationFields):
-        return solver.observation_fields()
+    if isinstance(solver, SupportsAlgebraicFields):
+        return solver.algebraic_fields()
     return {}
 
 

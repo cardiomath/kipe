@@ -21,7 +21,7 @@ class SupportsFunctionSpaces(Protocol):
     def function_space(self, field: str) -> fem.FunctionSpace:
         """Return the function space of an observable field.
 
-        The field's array (in the state or separate observation fields) holds the
+        The field's array (in the state or separate algebraic fields) holds the
         values of the space's degrees of freedom owned by this rank, in their local order.
 
         Args:

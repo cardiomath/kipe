@@ -45,7 +45,7 @@ from kipe.forward_solver import (
     Parameters,
     State,
     build_forward_solver,
-    get_observation_fields,
+    get_algebraic_fields,
 )
 from kipe.measurements.data import (
     Measurement,
@@ -368,11 +368,11 @@ class Estimation:
         Returns:
             the innovations, concatenated in the order of the measurements
         """
-        observations = get_observation_fields(self._solver)
+        algebraic_fields = get_algebraic_fields(self._solver)
         blocks = []
         for name, row in self._schedule[k][1]:
             measurement = self._measurements_by_name[name]
-            z_hat = measurement.operator(state, observations)
+            z_hat = measurement.operator(state, algebraic_fields)
             z = measurement.values[row]
             innovation = measurement.operator.model.innovation(z_hat, z)
             blocks.append(innovation / measurement.stddev)
