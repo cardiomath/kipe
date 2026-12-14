@@ -181,7 +181,7 @@
         },
         "arguments": {
           "additionalProperties": true,
-          "description": "Keyword arguments passed to the factory, as given (no path resolution).",
+          "description": "Keyword arguments passed to the factory, as given (no path resolution), except that\n``{output}`` in a string argument is replaced by the directory of the run the solver is\nbuilt for, e.g., ``output: \"{output}/solver\"`` for the solver's own output.",
           "title": "Arguments",
           "type": "object"
         }

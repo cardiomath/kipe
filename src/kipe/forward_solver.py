@@ -11,10 +11,14 @@ study file and checks that it conforms.
 import importlib
 import inspect
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from kipe._types import NDArray_f64
 from kipe.options import ForwardSolverOptions
+
+OUTPUT_PLACEHOLDER = "{output}"
+"""Placeholder in string arguments of the factory for the directory of the run."""
 
 # --- interface implemented by forward solvers --------------------------------------------------
 
@@ -163,11 +167,15 @@ class ForwardSolverError(Exception):
     """The forward solver cannot be constructed from the given options."""
 
 
-def build_forward_solver(options: ForwardSolverOptions) -> ForwardSolver:
+def build_forward_solver(options: ForwardSolverOptions, output: Path) -> ForwardSolver:
     """Import the factory, check the arguments against its signature and call it.
+
+    ``{output}`` in a string argument is replaced by ``output``, the directory of the run the
+    solver is built for, so that the solver's own output of different runs stays apart.
 
     Args:
         options: ``forward_solver`` section of the study file
+        output: directory of the run, e.g., of an estimation's realization
 
     Returns:
         the forward solver
@@ -176,9 +184,14 @@ def build_forward_solver(options: ForwardSolverOptions) -> ForwardSolver:
         ForwardSolverError: if the factory cannot be imported or does not accept the arguments
     """
     factory = _import_factory(options.factory)
-    _check_arguments(factory, options.factory, options.arguments)
+    # str.replace, not str.format: a solver's own placeholders in paths stay as they are
+    arguments = {
+        name: value.replace(OUTPUT_PLACEHOLDER, str(output)) if isinstance(value, str) else value
+        for name, value in options.arguments.items()
+    }
+    _check_arguments(factory, options.factory, arguments)
 
-    solver = factory(**options.arguments)
+    solver = factory(**arguments)
     _check_conformance(solver, options.factory)
 
     return solver
