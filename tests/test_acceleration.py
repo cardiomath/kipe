@@ -269,6 +269,13 @@ class _LinearSolver:
     def propagate(self, t0, t1, state, parameters):
         return {"y": self.H @ np.array([parameters["a"], parameters["b"]])}
 
+    @property
+    def observable_spec(self):
+        return self.state_spec
+
+    def observables(self, state):
+        return state
+
 
 @pytest.mark.parametrize("reparameterization", ["additive", "log", "multiplicative"])
 @pytest.mark.parametrize(

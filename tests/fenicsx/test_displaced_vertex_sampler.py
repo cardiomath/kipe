@@ -172,6 +172,10 @@ def test_builder_uses_solver_facet_tags(domain):
             assert field == "u"
             return _tags(distributed)
 
+        @property
+        def observable_spec(self):
+            return self.state_spec
+
     options = MeasurementOptions(
         fields=["u"],
         data=NumpyDataOptions(type="numpy", path="unused.npz"),
@@ -190,6 +194,10 @@ def test_builder_uses_solver_facet_tags(domain):
             self.state_spec = {"u": Spec()}
 
         function_space = Solver.function_space
+
+        @property
+        def observable_spec(self):
+            return self.state_spec
 
     with pytest.raises(StudyFileError, match="needs a facet_tags method"):
         build_observation_operator("coordinates", options, WithoutFacetTags())

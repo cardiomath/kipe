@@ -47,7 +47,7 @@ def test_incomplete_model_cannot_be_instantiated():
 
 
 def test_array_sampler_concatenates_in_order_of_fields():
-    solver = SimpleNamespace(state_spec={"v": FieldSpec(1), "w": FieldSpec(2)})
+    solver = SimpleNamespace(observable_spec={"v": FieldSpec(1), "w": FieldSpec(2)})
     sampler = build_sampler(ArraySamplingOptions(), ["w", "v"], solver)
     assert isinstance(sampler, ArraySampler)
     fields = {"v": np.array([1.0]), "w": np.array([2.0, 3.0])}

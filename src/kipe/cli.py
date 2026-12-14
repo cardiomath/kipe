@@ -17,7 +17,7 @@ import kipe
 from kipe import sensitivity
 from kipe._formatting import format_table
 from kipe.estimation import estimate
-from kipe.forward_solver import ForwardSolverError, build_forward_solver, observable_spec
+from kipe.forward_solver import ForwardSolverError, build_forward_solver
 from kipe.options import (
     StudyFileError,
     StudyOptions,
@@ -372,7 +372,7 @@ def _list_fields(args: argparse.Namespace) -> None:
     comm = MPI.COMM_WORLD
 
     # Only a FEniCSx solver has function spaces: import the backend for it only
-    spec_by_name = observable_spec(solver)
+    spec_by_name = solver.observable_spec
     spaces: dict[str, str] = {}
     if callable(getattr(solver, "function_space", None)):
         from kipe.fenicsx.forward_solver import SupportsFunctionSpaces, describe_function_space

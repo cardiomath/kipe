@@ -214,6 +214,10 @@ def test_solver_without_function_spaces_is_rejected():
     class WithoutSpaces:
         state_spec = Heat(n=4).state_spec
 
+        @property
+        def observable_spec(self):
+            return self.state_spec
+
     options = MeshSamplingOptions(type="fenicsx.mesh", mesh="unused.xdmf")
     with pytest.raises(StudyFileError, match="no function_space method"):
         build_mesh_sampler(options, ["u"], WithoutSpaces())  # type: ignore[arg-type]
@@ -238,6 +242,10 @@ class _VectorField:
         u = fem.Function(self._V)
         u.interpolate(_vector)
         return u.x.array[: self._n_owned].copy()
+
+    @property
+    def observable_spec(self):
+        return self.state_spec
 
 
 def _vector(x: NDArray_f64) -> NDArray_f64:

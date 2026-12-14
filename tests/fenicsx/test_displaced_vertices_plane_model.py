@@ -41,6 +41,10 @@ def test_displaced_vertices_to_plane_coefficients():
             assert field == "u"
             return tags
 
+        @property
+        def observable_spec(self):
+            return self.state_spec
+
     options = MeasurementOptions(
         fields=["u"],
         data=NumpyDataOptions(type="numpy", path="unused.npz"),

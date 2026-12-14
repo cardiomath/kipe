@@ -51,6 +51,10 @@ def solver():
             assert field == "u"
             return tags
 
+        @property
+        def observable_spec(self):
+            return self.state_spec
+
     return Solver()
 
 
@@ -91,6 +95,10 @@ def test_missing_solver_cell_tags(solver):
     class WithoutCellTags:
         state_spec = solver.state_spec
         function_space = solver.function_space
+
+        @property
+        def observable_spec(self):
+            return self.state_spec
 
     with pytest.raises(StudyFileError, match="needs a cell_tags method"):
         build_observation_operator("volume", _options(1), WithoutCellTags())
@@ -139,6 +147,13 @@ class ExpandingCube:
         )
         return {"stretch": np.array([stretch])}
 
+    @property
+    def observable_spec(self):
+        return self.state_spec | self.algebraic_spec
+
+    def observables(self, state):
+        return state | self.algebraic_fields()
+
 
 def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):
     """Recover an expansion rate from scalar volumes, including an outer-pass resume."""
@@ -185,7 +200,7 @@ def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):
     for rate in [prior, 0.6]:
         state = solver.propagate(t0, times[-1], initial, {"rate": rate})
         assert "u" not in state
-        predicted = operator(state, solver.algebraic_fields())
+        predicted = operator(solver.observables(state))
         observed = measured[-1, operator.global_indices]
         innovation = operator.model.innovation(predicted, observed)
         expected = np.array([0.5 * times[-1] * (truth - rate)])

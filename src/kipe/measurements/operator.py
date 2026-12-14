@@ -1,7 +1,7 @@
 r"""The observation operator of a measurement, :math:`\mathcal{H} = M \circ S`.
 
 It combines the spatial sampler :math:`S` (:mod:`kipe.sampling`) and the measurement model
-:math:`M` (:mod:`kipe.measurements.models`): it takes a model state to predicted data.
+:math:`M` (:mod:`kipe.measurements.models`): it maps observables to predicted data.
 """
 
 from dataclasses import dataclass, field
@@ -11,7 +11,7 @@ from mpi4py import MPI
 import numpy as np
 
 from kipe._types import NDArray_f64, NDArray_i64
-from kipe.forward_solver import ForwardSolver, State, observable_spec
+from kipe.forward_solver import ForwardSolver
 from kipe.measurements.models import MeasurementModel, build_model
 from kipe.options import MeasurementOptions, StudyFileError
 from kipe.sampling import SpatialSampler, build_sampler
@@ -21,13 +21,13 @@ from kipe.sampling import SpatialSampler, build_sampler
 class ObservationOperator:
     r"""The observation operator :math:`\mathcal{H} = M \circ S` of a measurement.
 
-    Takes a model state :math:`\chi` to predicted data :math:`\hat{z} = \mathcal{H}(\chi)`:
+    Maps observable fields to predicted data :math:`\hat{z}`:
     the spatial sampler :math:`S` evaluates the observed fields at the measurement locations,
     the measurement model :math:`M` predicts the data from them.
     """
 
     fields: list[str]
-    """Names of the observed state or algebraic fields."""
+    """Names of the observed fields."""
 
     sampler: SpatialSampler
     """The spatial sampler :math:`S`."""
@@ -65,23 +65,17 @@ class ObservationOperator:
             return np.empty(0, dtype=np.int64)
         return self.model.layout(self.sampler)[1]
 
-    def __call__(
-        self, state: State, algebraic_fields: dict[str, NDArray_f64] | None = None
-    ) -> NDArray_f64:
-        r"""Return the predicted data :math:`\hat{z} = \mathcal{H}(\chi)` of a model state.
+    def __call__(self, observables: dict[str, NDArray_f64]) -> NDArray_f64:
+        """Return the predicted data from the observable fields.
 
         Args:
-            state: the model state :math:`\chi`
-            algebraic_fields: fields collected for this state before the next solver call
+            observables: named fields available to measurements
 
         Returns:
             this rank's entries of the predicted data, at the positions :attr:`global_indices`
         """
         self.model.clear_prediction()
-        extra = algebraic_fields if algebraic_fields is not None else {}
-        y = self.sampler.sample({
-            name: state[name] if name in state else extra[name] for name in self.fields
-        })
+        y = self.sampler.sample(observables)
 
         return self.predict(y)
 
@@ -149,12 +143,12 @@ def build_observation_operator(
         StudyFileError: if the measurement observes a field the solver does not have, or one
             its sampler cannot sample
     """
-    state_spec = observable_spec(solver)
-    unknown = [f for f in options.fields if f not in state_spec]
+    observable_spec = solver.observable_spec
+    unknown = [f for f in options.fields if f not in observable_spec]
     if unknown:
         raise StudyFileError(
             f"measurements.{name}: the forward solver has no field {', '.join(unknown)}. "
-            f"Available: {', '.join(state_spec)}"
+            f"Available: {', '.join(observable_spec)}"
         )
 
     try:

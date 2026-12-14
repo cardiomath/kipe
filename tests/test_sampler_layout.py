@@ -97,5 +97,5 @@ def test_factory_validates_sampler_for_a_local_difference_model(monkeypatch):
     )
     with pytest.raises(StudyFileError, match=r"measurements\.invalid.*exactly one rank"):
         build_observation_operator(
-            "invalid", options, SimpleNamespace(state_spec={"u": None}), comm
+            "invalid", options, SimpleNamespace(observable_spec={"u": None}), comm
         )

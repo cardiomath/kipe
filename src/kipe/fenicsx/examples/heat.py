@@ -111,6 +111,15 @@ class Solver:
         """Names and layout of the state fields: one distributed field, ``u``."""
         return {"u": FieldSpec(local_size=self._n_owned)}
 
+    @property
+    def observable_spec(self) -> dict[str, FieldSpec]:
+        """Layouts of the observable fields, which are the state fields."""
+        return self.state_spec
+
+    def observables(self, state: State) -> dict[str, NDArray_f64]:
+        """Return the observable fields of the supplied state."""
+        return state
+
     def nominal_parameters(self) -> Parameters:
         """Return the estimable parameters and their nominal values.
 

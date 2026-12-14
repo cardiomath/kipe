@@ -80,6 +80,15 @@ class Solver:
         """Names and layout of the state fields: two scalars, ``v`` and ``w``."""
         return {"v": FieldSpec(local_size=1), "w": FieldSpec(local_size=1)}
 
+    @property
+    def observable_spec(self) -> dict[str, FieldSpec]:
+        """Layouts of the observable fields, which are the state fields."""
+        return self.state_spec
+
+    def observables(self, state: State) -> dict[str, NDArray_f64]:
+        """Return the observable fields of the supplied state."""
+        return state
+
     def nominal_parameters(self) -> Parameters:
         """Return the estimable parameters and their nominal values.
 

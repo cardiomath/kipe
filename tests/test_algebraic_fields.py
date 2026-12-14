@@ -1,5 +1,6 @@
 """Algebraic fields stay outside the propagation state throughout the measurement pipeline."""
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,7 +12,6 @@ import pytest
 from kipe import sensitivity
 from kipe.cli import main
 from kipe.estimation import estimate
-from kipe.forward_solver import get_algebraic_fields, observable_spec
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import MeasurementOptions, StudyFileError, StudyOptions, dump_study
 from kipe.synthesis import observe_checkpoints, observe_run, synthesize
@@ -47,6 +47,13 @@ class Solver:
         self._algebraic_fields = {} if path == "missing" else {"twice_x": np.array([2 * t])}
         return {"x": np.array([t])}
 
+    @property
+    def observable_spec(self):
+        return self.state_spec | self.algebraic_spec
+
+    def observables(self, state):
+        return state | self.algebraic_fields()
+
 
 def _measurement(path="unused.npz"):
     return MeasurementOptions(
@@ -62,23 +69,35 @@ def test_explicit_snapshots_prevent_stale_algebraic_fields():
     operator = build_observation_operator("extra", _measurement(), solver)
     t, initial = solver.initial_state()
     a = solver.propagate(t, 1, initial, {"rate": 1.0})
-    saved = get_algebraic_fields(solver)
+    saved = solver.observables(a)
     b = solver.propagate(t, 1, initial, {"rate": 3.0})
-    np.testing.assert_allclose(operator(a, saved), np.array([2.0])[operator.global_indices])
+    np.testing.assert_allclose(operator(saved), np.array([2.0])[operator.global_indices])
     np.testing.assert_allclose(
-        operator(b, get_algebraic_fields(solver)), np.array([6.0])[operator.global_indices]
+        operator(solver.observables(b)), np.array([6.0])[operator.global_indices]
     )
-    with pytest.raises(KeyError, match="twice_x"):
-        operator(a)  # no implicit read of the solver's latest internal field
+    if COMM.rank == 0:
+        with pytest.raises(KeyError, match="twice_x"):
+            operator(a)  # no implicit read of the solver's latest internal field
+    else:
+        # Replicated fields are sampled only on rank zero.
+        assert operator(a).size == 0
     assert set(solver.state_spec) == {"x"}
-    assert set(observable_spec(solver)) == {"x", "twice_x"}
+    assert set(solver.observable_spec) == {"x", "twice_x"}
 
 
-def test_state_and_algebraic_names_must_be_disjoint():
+def test_observable_fields_do_not_extend_the_propagation_state():
     solver = Solver()
-    solver.algebraic_spec = solver.state_spec
-    with pytest.raises(ValueError, match="overlap state fields"):
-        observable_spec(solver)
+    _, state = solver.initial_state()
+    fields = solver.observables(state)
+    assert set(fields) == set(solver.observable_spec) == {"x", "twice_x"}
+    assert set(state) == set(solver.state_spec) == {"x"}
+    np.testing.assert_array_equal(fields["x"], state["x"])
+    np.testing.assert_array_equal(fields["twice_x"], 2 * state["x"])
+    state = solver.propagate(0, 1, state, {"rate": 3.0})
+    options = replace(_measurement(), fields=["twice_x", "x"])
+    operator = build_observation_operator("both", options, solver)
+    expected = np.array([6.0, 3.0])[operator.global_indices]
+    np.testing.assert_array_equal(operator(solver.observables(state)), expected)
 
 
 def test_run_and_checkpoint_algebraic_fields():

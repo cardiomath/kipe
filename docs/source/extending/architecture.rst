@@ -72,12 +72,11 @@ arguments can be any objects, e.g., the solver's own options.
 - **Named parameters.** The solver lists what can be estimated, with nominal values. The study
   lists the estimated parameters by name, each with its prior; parameters it does not list keep
   their nominal values.
-- **Algebraic fields.** :class:`kipe.forward_solver.SupportsAlgebraicFields`
-  exposes outputs that measurements need but propagation does not carry as state. Its
-  ``algebraic_spec`` describes their layout; ``algebraic_fields()`` returns their values
-  for the last state produced by ``initial_state``, ``propagate`` or ``read_checkpoint``.
-  kipe collects them before the next such call, separately for every sigma point. They are
-  passed explicitly to the observation operator and never added to the filter state.
+- **Observable fields.** ``observable_spec`` lists the fields available to measurements.
+  ``observables(state)`` returns their values after ``initial_state``, ``propagate`` or
+  ``read_checkpoint``, separately for every sigma point and before the next solver call.
+  The solver combines state and algebraic fields; observation operators and samplers receive
+  only observables. The filter continues to use only the fields in ``state_spec``.
 - **Backend capabilities.** A backend may need more from the solver: FEniCSx samplers need the
   function space of a field (:class:`kipe.fenicsx.forward_solver.SupportsFunctionSpaces`).
   Selecting vertices of tagged facets also needs the mesh's facet tags
