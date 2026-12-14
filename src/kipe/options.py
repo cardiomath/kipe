@@ -55,7 +55,9 @@ class ForwardSolverOptions:
     ``"kipe.examples.fitzhugh_nagumo:Solver"``."""
 
     arguments: dict[str, Any] = field(default_factory=dict)
-    """Keyword arguments passed to the factory, as given (no path resolution)."""
+    """Keyword arguments passed to the factory, as given (no path resolution), except that
+    ``{output}`` in a string argument is replaced by the directory of the run the solver is
+    built for, e.g., ``output: "{output}/solver"`` for the solver's own output."""
 
 
 type Reparameterization = Literal["log", "multiplicative", "additive"]

@@ -208,7 +208,7 @@ def run(study: StudyOptions, index: int, comm: MPI.Comm = MPI.COMM_WORLD) -> Non
     if study.parameters is None:
         raise StudyFileError("sensitivity needs a parameters section")
 
-    solver = build_forward_solver(study.forward_solver)
+    solver = build_forward_solver(study.forward_solver, directory)
     operators = {
         name: build_observation_operator(name, options, solver, comm)
         for name, options in study.measurements.items()
@@ -268,7 +268,7 @@ def assemble(study: StudyOptions, comm: MPI.Comm = MPI.COMM_WORLD) -> Sensitivit
 
     output = Path(study.output.path) / "sensitivity"
     with recorded_run(output, study, comm=comm):
-        solver = build_forward_solver(study.forward_solver)
+        solver = build_forward_solver(study.forward_solver, output)
         nominal = solver.nominal_parameters()
         parameterization = build_parameterization(study.parameters, nominal.keys())
         theta_true = parameterization.to_theta(nominal)

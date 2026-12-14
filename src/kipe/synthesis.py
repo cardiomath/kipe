@@ -86,7 +86,7 @@ def synthesize(study: StudyOptions, comm: MPI.Comm = MPI.COMM_WORLD) -> list[lis
         raise StudyFileError("synthesis needs a measurements section")
 
     started = time.perf_counter()
-    solver = build_forward_solver(study.forward_solver)
+    solver = build_forward_solver(study.forward_solver, Path(study.output.path) / "synthesis")
     operators = {
         name: build_observation_operator(name, options, solver, comm)
         for name, options in study.measurements.items()

@@ -457,7 +457,7 @@ def estimate(
             zip(study.parameters.priors, completed_steps[-1].parameters.tolist(), strict=True)
         )
 
-    solver = build_forward_solver(study.forward_solver)
+    solver = build_forward_solver(study.forward_solver, output)
     parameterization = build_parameterization(
         study.parameters, solver.nominal_parameters().keys()
     )

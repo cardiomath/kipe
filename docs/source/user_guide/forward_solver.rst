@@ -41,6 +41,23 @@ paths are relative to the directory kipe runs in, like every path in the study f
 includes the paths in the solver's own input file, e.g., to a mesh, unless the solver resolves
 them otherwise, e.g., relative to its input file.
 
+With one exception: ``{output}`` in a string argument is replaced by the directory of the run
+the solver is built for, e.g., of an estimation's realization or of a sensitivity run. A solver
+that writes files of its own, e.g., a log, can so keep those of different runs apart, if its
+factory takes the output directory as an argument:
+
+.. code-block:: yaml
+
+    forward_solver:
+      factory: "my_package.kipe_interface:build"
+      arguments: {config: input/model.yaml, output: "{output}/solver"}
+
+The commands that only inspect the solver, ``kipe list-parameters``, ``kipe list-fields`` and
+``kipe plot --truth``, also build it, although they run no simulation. A solver may write
+files already when it is built, e.g., a log and metadata.
+For them, ``{output}`` is replaced by ``<output.path>/info``, where ``output.path`` is the
+study's output directory, so that they do not overwrite the files of a run.
+
 Before anything expensive runs, kipe checks the arguments against the factory's signature, and
 the object the factory returns against the protocol, so that a misspelled argument or a missing
 method is reported right away. Each command builds its own solver, on every MPI rank of the run.

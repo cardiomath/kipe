@@ -13,6 +13,7 @@ from ruamel.yaml import YAML
 
 import kipe
 from kipe.cli import main
+from kipe.examples.fitzhugh_nagumo import Solver as FitzHughNagumo
 from kipe.forward_solver import ForwardSolverError, build_forward_solver
 from kipe.options import (
     ForwardSolverOptions,
@@ -91,10 +92,32 @@ def test_load_study_reports_missing_file(tmp_path):
         load_study(tmp_path / "missing.yaml")
 
 
-def test_build_forward_solver():
+def test_build_forward_solver(tmp_path):
     options = ForwardSolverOptions("kipe.examples.fitzhugh_nagumo:Solver", {"c": 2.5})
-    solver = build_forward_solver(options)
+    solver = build_forward_solver(options, tmp_path)
     assert solver.nominal_parameters()["c"] == pytest.approx(2.5)
+
+
+def test_build_forward_solver_replaces_output(monkeypatch, tmp_path):
+    """``{output}`` in string arguments becomes the run's directory; other placeholders, such
+    as a solver's own in its paths, and other arguments stay as they are."""
+    received = {}
+
+    def factory(output, mesh, steps):
+        received.update(output=output, mesh=mesh, steps=steps)
+        return FitzHughNagumo()
+
+    module = types.ModuleType("fake_factories")
+    module.factory = factory
+    monkeypatch.setitem(sys.modules, "fake_factories", module)  # removed after the test
+
+    arguments = {"output": "{output}/solver", "mesh": "mesh_np{mpi_size}.xdmf", "steps": 3}
+    build_forward_solver(ForwardSolverOptions("fake_factories:factory", arguments), tmp_path)
+    assert received == {
+        "output": f"{tmp_path}/solver",
+        "mesh": "mesh_np{mpi_size}.xdmf",
+        "steps": 3,
+    }
 
 
 @pytest.mark.parametrize(
@@ -105,18 +128,18 @@ def test_build_forward_solver():
         ("kipe.examples.fitzhugh_nagumo:Solver", {"d": 1.0}, "unexpected keyword argument 'd'"),
     ],
 )
-def test_build_forward_solver_errors(factory, arguments, message):
+def test_build_forward_solver_errors(factory, arguments, message, tmp_path):
     with pytest.raises(ForwardSolverError, match=message):
-        build_forward_solver(ForwardSolverOptions(factory, arguments))
+        build_forward_solver(ForwardSolverOptions(factory, arguments), tmp_path)
 
 
-def test_build_forward_solver_rejects_nonconforming(monkeypatch):
+def test_build_forward_solver_rejects_nonconforming(monkeypatch, tmp_path):
     module = types.ModuleType("fake_solvers")
     module.IncompleteSolver = _IncompleteSolver
     monkeypatch.setitem(sys.modules, "fake_solvers", module)  # removed after the test
 
     with pytest.raises(ForwardSolverError) as excinfo:
-        build_forward_solver(ForwardSolverOptions("fake_solvers:IncompleteSolver"))
+        build_forward_solver(ForwardSolverOptions("fake_solvers:IncompleteSolver"), tmp_path)
 
     message = str(excinfo.value)
     for name in ["initial_state", "propagate", "state_spec"]:

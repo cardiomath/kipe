@@ -311,6 +311,18 @@ def _load_study(path: Path) -> StudyOptions:
         raise StudyFileError("\n".join(lines)) from err
 
 
+def _info_directory(study: StudyOptions) -> Path:
+    """The directory of the solvers built only for information, e.g., nominal parameters.
+
+    Args:
+        study: the study
+
+    Returns:
+        ``<output.path>/info``
+    """
+    return Path(study.output.path) / "info"
+
+
 def _list_parameters(args: argparse.Namespace) -> None:
     """Print the solver's estimable parameters and their nominal values.
 
@@ -321,7 +333,7 @@ def _list_parameters(args: argparse.Namespace) -> None:
         args: parsed command line arguments, with the path to the study file
     """
     study = _load_study(args.study)
-    solver = build_forward_solver(study.forward_solver)
+    solver = build_forward_solver(study.forward_solver, _info_directory(study))
     nominal = solver.nominal_parameters()
 
     selected: dict[str, tuple[str, str, str, str]] = {}
@@ -368,7 +380,7 @@ def _list_fields(args: argparse.Namespace) -> None:
         args: parsed command line arguments, with the path to the study file
     """
     study = _load_study(args.study)
-    solver = build_forward_solver(study.forward_solver)
+    solver = build_forward_solver(study.forward_solver, _info_directory(study))
     comm = MPI.COMM_WORLD
 
     # Only a FEniCSx solver has function spaces: import the backend for it only
@@ -491,7 +503,8 @@ def _plot(args: argparse.Namespace) -> None:
 
     truth = None
     if args.truth:
-        truth = build_forward_solver(studies[0].forward_solver).nominal_parameters()
+        solver = build_forward_solver(studies[0].forward_solver, _info_directory(studies[0]))
+        truth = solver.nominal_parameters()
 
     all_iterations = args.all if args.all is not None else not args.watch
 

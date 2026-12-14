@@ -48,7 +48,8 @@ COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 study = load_study(args.study)
 result = read_realizations(study)
 names = result.names
-truth = build_forward_solver(study.forward_solver).nominal_parameters()
+solver = build_forward_solver(study.forward_solver, Path(study.output.path) / "info")
+truth = solver.nominal_parameters()
 true_values = np.array([truth[name] for name in names])
 
 empirical = np.cov(result.parameters, rowvar=False)  # over the realizations
