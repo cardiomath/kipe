@@ -1,9 +1,10 @@
 r"""The observation operator of a measurement, :math:`\mathcal{H} = M \circ S`.
 
 It combines the spatial sampler :math:`S` (:mod:`kipe.sampling`) and the measurement model
-:math:`M` (:mod:`kipe.measurements.models`): it takes a model state to predicted data.
+:math:`M` (:mod:`kipe.measurements.models`): it maps observables to predicted data.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from mpi4py import MPI
@@ -21,13 +22,13 @@ from kipe.sampling import SpatialSampler, build_sampler
 class ObservationOperator:
     r"""The observation operator :math:`\mathcal{H} = M \circ S` of a measurement.
 
-    Takes a model state :math:`\chi` to predicted data :math:`\hat{z} = \mathcal{H}(\chi)`:
+    Maps observable fields to predicted data :math:`\hat{z}`:
     the spatial sampler :math:`S` evaluates the observed fields at the measurement locations,
     the measurement model :math:`M` predicts the data from them.
     """
 
     fields: list[str]
-    """Names of the observed state fields."""
+    """Names of the observed fields."""
 
     sampler: SpatialSampler
     """The spatial sampler :math:`S`."""
@@ -37,6 +38,10 @@ class ObservationOperator:
 
     comm: MPI.Comm = field(default_factory=lambda: MPI.COMM_WORLD, repr=False, compare=False)
     """Communicator used to assemble global inputs when the model requests them."""
+
+    _algebraic_fields: Callable[[], dict[str, NDArray_f64]] = field(
+        default=dict, repr=False, compare=False
+    )
 
     _input_indices: list[NDArray_i64] | None = field(
         default=None, init=False, repr=False, compare=False
@@ -66,18 +71,38 @@ class ObservationOperator:
         return self.model.layout(self.sampler)[1]
 
     def __call__(self, state: State) -> NDArray_f64:
-        r"""Return the predicted data :math:`\hat{z} = \mathcal{H}(\chi)` of a model state.
+        """Predict data from the state and its associated algebraic fields.
+
+        Call before the solver produces its next state.
 
         Args:
-            state: the model state :math:`\chi`
+            state: the state just returned by the solver
 
         Returns:
             this rank's entries of the predicted data, at the positions :attr:`global_indices`
         """
         self.model.clear_prediction()
-        y = self.sampler.sample({name: state[name] for name in self.fields})
+        y = self.sampler.sample(self._observables(state))
 
         return self.predict(y)
+
+    def _observables(self, state: State) -> dict[str, NDArray_f64]:
+        """Combine state and algebraic fields for sampling.
+
+        Args:
+            state: the state just returned by the solver
+
+        Returns:
+            the observable fields
+
+        Raises:
+            KeyError: on every rank if a required field is missing
+        """
+        fields = state | self._algebraic_fields()
+        missing = [name for name in self.fields if name not in fields]
+        if missing:
+            raise KeyError(", ".join(missing))
+        return fields
 
     def predict(self, y: NDArray_f64) -> NDArray_f64:
         """Apply the model, assembling global input and distributing failures if requested.
@@ -143,12 +168,12 @@ def build_observation_operator(
         StudyFileError: if the measurement observes a field the solver does not have, or one
             its sampler cannot sample
     """
-    state_spec = solver.state_spec
-    unknown = [f for f in options.fields if f not in state_spec]
+    observable_spec = {**solver.state_spec, **solver.algebraic_spec}
+    unknown = [f for f in options.fields if f not in observable_spec]
     if unknown:
         raise StudyFileError(
             f"measurements.{name}: the forward solver has no field {', '.join(unknown)}. "
-            f"Available: {', '.join(state_spec)}"
+            f"Available: {', '.join(observable_spec)}"
         )
 
     try:
@@ -159,6 +184,7 @@ def build_observation_operator(
             sampler=sampler,
             model=model,
             comm=comm,
+            _algebraic_fields=solver.algebraic_fields,
         )
     except StudyFileError as err:
         raise StudyFileError(f"measurements.{name}: {err}") from err

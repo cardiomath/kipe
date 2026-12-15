@@ -25,7 +25,7 @@ type Parameters = dict[str, float]
 
 
 class FieldSpec(Protocol):
-    """Layout of one state field on the current MPI rank.
+    """Layout of one field on the current MPI rank.
 
     Any object with these two attributes conforms, e.g., a solver's own frozen dataclass.
     """
@@ -82,6 +82,27 @@ class ForwardSolver(Protocol):
 
         Every state returned or accepted by the solver has exactly these fields, with these
         local sizes.
+        """
+        ...
+
+    @property
+    def algebraic_spec(self) -> Mapping[str, FieldSpec]:
+        """Names and rank-local layouts of algebraic fields, disjoint from ``state_spec``.
+
+        Return an empty mapping when the solver has no algebraic fields.
+        """
+        ...
+
+    def algebraic_fields(self) -> dict[str, NDArray_f64]:
+        """Return algebraic fields for the state just produced by the solver.
+
+        ``initial_state``, ``propagate`` and ``read_checkpoint`` update these fields.
+        Measurements collect them before the next state-producing call, separately for
+        every sigma point. Values must remain valid until that next call; callers copy
+        arrays they retain. Partial checkpoints may omit unsaved fields.
+
+        Returns:
+            named algebraic fields, or an empty mapping if there are none
         """
         ...
 
