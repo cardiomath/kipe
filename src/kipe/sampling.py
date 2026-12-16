@@ -179,7 +179,7 @@ def build_sampler(
     sampler: SpatialSampler
     match options:
         case ArraySamplingOptions():
-            sampler = ArraySampler(fields, solver.observable_spec, comm)
+            sampler = ArraySampler(fields, {**solver.state_spec, **solver.algebraic_spec}, comm)
         case MeshSamplingOptions():
             try:  # dolfinx only when a study uses it
                 from kipe.fenicsx.sampling.mesh import build_mesh_sampler

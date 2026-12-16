@@ -425,11 +425,11 @@ class _AnalyticSolver:
         return {"vertices": _vertices(c=height * t1).ravel()}
 
     @property
-    def observable_spec(self):
-        return self.state_spec
+    def algebraic_spec(self):
+        return {}
 
-    def observables(self, state):
-        return state
+    def algebraic_fields(self):
+        return {}
 
 
 @pytest.mark.parametrize("stddev", [1e-4, [1e-4, 2e-4, 3e-4]])

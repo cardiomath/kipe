@@ -42,8 +42,11 @@ def test_displaced_vertices_to_plane_coefficients():
             return tags
 
         @property
-        def observable_spec(self):
-            return self.state_spec
+        def algebraic_spec(self):
+            return {}
+
+        def algebraic_fields(self):
+            return {}
 
     options = MeasurementOptions(
         fields=["u"],

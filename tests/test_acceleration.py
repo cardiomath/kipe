@@ -270,11 +270,11 @@ class _LinearSolver:
         return {"y": self.H @ np.array([parameters["a"], parameters["b"]])}
 
     @property
-    def observable_spec(self):
-        return self.state_spec
+    def algebraic_spec(self):
+        return {}
 
-    def observables(self, state):
-        return state
+    def algebraic_fields(self):
+        return {}
 
 
 @pytest.mark.parametrize("reparameterization", ["additive", "log", "multiplicative"])

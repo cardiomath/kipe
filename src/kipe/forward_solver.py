@@ -86,22 +86,23 @@ class ForwardSolver(Protocol):
         ...
 
     @property
-    def observable_spec(self) -> Mapping[str, FieldSpec]:
-        """Names and rank-local layouts of the fields available to measurements."""
+    def algebraic_spec(self) -> Mapping[str, FieldSpec]:
+        """Names and rank-local layouts of algebraic fields, disjoint from ``state_spec``.
+
+        Return an empty mapping when the solver has no algebraic fields.
+        """
         ...
 
-    def observables(self, state: State) -> dict[str, NDArray_f64]:
-        """Return observable fields associated with the state just produced by the solver.
+    def algebraic_fields(self) -> dict[str, NDArray_f64]:
+        """Return algebraic fields for the state just produced by the solver.
 
-        Call immediately after ``initial_state``, ``propagate`` or ``read_checkpoint``,
-        before the next state-producing call. Values may share memory with the solver;
-        callers copy arrays they retain. Partial checkpoints may omit unsaved fields.
-
-        Args:
-            state: the state returned by the most recent state-producing call
+        ``initial_state``, ``propagate`` and ``read_checkpoint`` update these fields.
+        Measurements collect them before the next state-producing call, separately for
+        every sigma point. Values must remain valid until that next call; callers copy
+        arrays they retain. Partial checkpoints may omit unsaved fields.
 
         Returns:
-            named observable fields, valid until the next solver call
+            named algebraic fields, or an empty mapping if there are none
         """
         ...
 

@@ -34,7 +34,7 @@ def observed_function_space(
         raise StudyFileError(f"{kind} samples one field, got {', '.join(fields)}")
     (field,) = fields
 
-    if solver.observable_spec[field].kind != "distributed":
+    if {**solver.state_spec, **solver.algebraic_spec}[field].kind != "distributed":
         raise StudyFileError(f"{kind} needs a distributed field, {field} is replicated")
     if not isinstance(solver, SupportsFunctionSpaces):
         raise StudyFileError(

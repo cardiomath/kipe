@@ -72,11 +72,11 @@ arguments can be any objects, e.g., the solver's own options.
 - **Named parameters.** The solver lists what can be estimated, with nominal values. The study
   lists the estimated parameters by name, each with its prior; parameters it does not list keep
   their nominal values.
-- **Observable fields.** ``observable_spec`` lists the fields available to measurements.
-  ``observables(state)`` returns their values after ``initial_state``, ``propagate`` or
-  ``read_checkpoint``, separately for every sigma point and before the next solver call.
-  The solver combines state and algebraic fields; observation operators and samplers receive
-  only observables. The filter continues to use only the fields in ``state_spec``.
+- **Algebraic fields.** ``algebraic_spec`` describes fields outside the propagation state;
+  ``algebraic_fields()`` returns their values for the last state produced by ``initial_state``,
+  ``propagate`` or ``read_checkpoint``. Solvers without algebraic fields return empty mappings.
+  The observation operator combines them with the state immediately before sampling, separately
+  for every sigma point and before the next solver call. The filter uses only ``state_spec``.
 - **Backend capabilities.** A backend may need more from the solver: FEniCSx samplers need the
   function space of a field (:class:`kipe.fenicsx.forward_solver.SupportsFunctionSpaces`).
   Selecting vertices of tagged facets also needs the mesh's facet tags

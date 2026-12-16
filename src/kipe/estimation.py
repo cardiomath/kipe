@@ -367,11 +367,10 @@ class Estimation:
         Returns:
             the innovations, concatenated in the order of the measurements
         """
-        observables = self._solver.observables(state)
         blocks = []
         for name, row in self._schedule[k][1]:
             measurement = self._measurements_by_name[name]
-            z_hat = measurement.operator(observables)
+            z_hat = measurement.operator(state)
             z = measurement.values[row]
             innovation = measurement.operator.model.innovation(z_hat, z)
             blocks.append(innovation / measurement.stddev)

@@ -372,7 +372,7 @@ def _list_fields(args: argparse.Namespace) -> None:
     comm = MPI.COMM_WORLD
 
     # Only a FEniCSx solver has function spaces: import the backend for it only
-    spec_by_name = solver.observable_spec
+    spec_by_name = {**solver.state_spec, **solver.algebraic_spec}
     spaces: dict[str, str] = {}
     if callable(getattr(solver, "function_space", None)):
         from kipe.fenicsx.forward_solver import SupportsFunctionSpaces, describe_function_space

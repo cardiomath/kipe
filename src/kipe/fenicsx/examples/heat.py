@@ -112,13 +112,13 @@ class Solver:
         return {"u": FieldSpec(local_size=self._n_owned)}
 
     @property
-    def observable_spec(self) -> dict[str, FieldSpec]:
-        """Layouts of the observable fields, which are the state fields."""
-        return self.state_spec
+    def algebraic_spec(self) -> dict[str, FieldSpec]:
+        """Empty layout: this model has no algebraic fields."""
+        return {}
 
-    def observables(self, state: State) -> dict[str, NDArray_f64]:
-        """Return the observable fields of the supplied state."""
-        return state
+    def algebraic_fields(self) -> dict[str, NDArray_f64]:
+        """Return an empty mapping: this model has no algebraic fields."""
+        return {}
 
     def nominal_parameters(self) -> Parameters:
         """Return the estimable parameters and their nominal values.

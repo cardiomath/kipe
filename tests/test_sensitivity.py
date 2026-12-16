@@ -63,11 +63,11 @@ class _LinearSolver:
         return {"y": np.array([p["a"] * t1 + p["b"], 2 * p["a"] - p["b"] * t1])}
 
     @property
-    def observable_spec(self):
-        return self.state_spec
+    def algebraic_spec(self):
+        return {}
 
-    def observables(self, state):
-        return state
+    def algebraic_fields(self):
+        return {}
 
 
 @pytest.fixture

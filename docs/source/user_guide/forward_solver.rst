@@ -58,10 +58,10 @@ The interface
      - what kipe uses it for
    * - :attr:`~kipe.forward_solver.ForwardSolver.state_spec`
      - the names of the state fields and their layout on this rank
-   * - :attr:`~kipe.forward_solver.ForwardSolver.observable_spec`
-     - the names and layouts of the fields available to measurements
-   * - :meth:`~kipe.forward_solver.ForwardSolver.observables`
-     - observable values associated with the state just returned by the solver
+   * - :attr:`~kipe.forward_solver.ForwardSolver.algebraic_spec`
+     - the names and layouts of algebraic fields, or an empty mapping
+   * - :meth:`~kipe.forward_solver.ForwardSolver.algebraic_fields`
+     - algebraic values associated with the state just returned by the solver, or an empty mapping
    * - :meth:`~kipe.forward_solver.ForwardSolver.initial_state`
      - the start time and the initial state
    * - :meth:`~kipe.forward_solver.ForwardSolver.nominal_parameters`
@@ -83,10 +83,10 @@ What kipe relies on
 - On each rank, state fields must match the names, layout and local sizes in ``state_spec``
   (:class:`~kipe.forward_solver.FieldSpec`).
 
-kipe calls ``observables(state)`` immediately after obtaining a state, before the next solver
-call. Solvers whose observables are their state fields return ``state`` and use ``state_spec``
-for ``observable_spec``. Solvers with algebraic fields include them in the observables without
-adding them to the propagation state. Measurement ``fields`` in the YAML are unchanged.
+The observation operator collects ``algebraic_fields()`` before the next solver call and
+combines them with the state for sampling. Solvers without algebraic fields return ``{}``
+from both ``algebraic_spec`` and ``algebraic_fields()``. Measurement ``fields`` in the YAML
+are unchanged.
 
 If ``propagate`` raises an exception, the estimation stops, and the log shows the step, the
 times and the parameters of the sigma point that failed.

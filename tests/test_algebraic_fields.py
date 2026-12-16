@@ -47,13 +47,6 @@ class Solver:
         self._algebraic_fields = {} if path == "missing" else {"twice_x": np.array([2 * t])}
         return {"x": np.array([t])}
 
-    @property
-    def observable_spec(self):
-        return self.state_spec | self.algebraic_spec
-
-    def observables(self, state):
-        return state | self.algebraic_fields()
-
 
 def _measurement(path="unused.npz"):
     return MeasurementOptions(
@@ -64,40 +57,31 @@ def _measurement(path="unused.npz"):
     )
 
 
-def test_explicit_snapshots_prevent_stale_algebraic_fields():
+def test_each_state_is_measured_before_the_next_solver_call():
     solver = Solver()
     operator = build_observation_operator("extra", _measurement(), solver)
     t, initial = solver.initial_state()
     a = solver.propagate(t, 1, initial, {"rate": 1.0})
-    saved = solver.observables(a)
+    saved = operator(a).copy()
     b = solver.propagate(t, 1, initial, {"rate": 3.0})
-    np.testing.assert_allclose(operator(saved), np.array([2.0])[operator.global_indices])
-    np.testing.assert_allclose(
-        operator(solver.observables(b)), np.array([6.0])[operator.global_indices]
-    )
-    if COMM.rank == 0:
-        with pytest.raises(KeyError, match="twice_x"):
-            operator(a)  # no implicit read of the solver's latest internal field
-    else:
-        # Replicated fields are sampled only on rank zero.
-        assert operator(a).size == 0
-    assert set(solver.state_spec) == {"x"}
-    assert set(solver.observable_spec) == {"x", "twice_x"}
+    np.testing.assert_allclose(operator(b), np.array([6.0])[operator.global_indices])
+    np.testing.assert_allclose(saved, np.array([2.0])[operator.global_indices])
+    assert set(a) == set(b) == set(solver.state_spec) == {"x"}
+    solver._algebraic_fields = {}
+    with pytest.raises(KeyError, match="twice_x"):
+        operator(b)
 
 
-def test_observable_fields_do_not_extend_the_propagation_state():
+def test_operator_combines_fields_without_extending_the_propagation_state():
     solver = Solver()
     _, state = solver.initial_state()
-    fields = solver.observables(state)
-    assert set(fields) == set(solver.observable_spec) == {"x", "twice_x"}
-    assert set(state) == set(solver.state_spec) == {"x"}
-    np.testing.assert_array_equal(fields["x"], state["x"])
-    np.testing.assert_array_equal(fields["twice_x"], 2 * state["x"])
     state = solver.propagate(0, 1, state, {"rate": 3.0})
     options = replace(_measurement(), fields=["twice_x", "x"])
     operator = build_observation_operator("both", options, solver)
     expected = np.array([6.0, 3.0])[operator.global_indices]
-    np.testing.assert_array_equal(operator(solver.observables(state)), expected)
+    np.testing.assert_array_equal(operator(state), expected)
+    assert set(state) == set(solver.state_spec) == {"x"}
+    np.testing.assert_array_equal(state["x"], [3.0])
 
 
 def test_run_and_checkpoint_algebraic_fields():

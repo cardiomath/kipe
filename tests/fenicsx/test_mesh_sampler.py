@@ -215,8 +215,11 @@ def test_solver_without_function_spaces_is_rejected():
         state_spec = Heat(n=4).state_spec
 
         @property
-        def observable_spec(self):
-            return self.state_spec
+        def algebraic_spec(self):
+            return {}
+
+        def algebraic_fields(self):
+            return {}
 
     options = MeshSamplingOptions(type="fenicsx.mesh", mesh="unused.xdmf")
     with pytest.raises(StudyFileError, match="no function_space method"):
@@ -244,8 +247,11 @@ class _VectorField:
         return u.x.array[: self._n_owned].copy()
 
     @property
-    def observable_spec(self):
-        return self.state_spec
+    def algebraic_spec(self):
+        return {}
+
+    def algebraic_fields(self):
+        return {}
 
 
 def _vector(x: NDArray_f64) -> NDArray_f64:

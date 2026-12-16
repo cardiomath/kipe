@@ -373,9 +373,8 @@ def observe_run(
             # the start time (up to round-off): sample the initial state, no solver call
             pass
 
-        observables = solver.observables(state)
         for name, _ in measured:
-            values[name].append(operators[name](observables))
+            values[name].append(operators[name](state))
 
         # the progress of a run; kipe.log has the time of each line
         logger.info("  t = %-9.4g (%d/%d)", t_k, k + 1, len(schedule))
@@ -421,15 +420,14 @@ def observe_checkpoints(
         except ValueError as err:
             raise StudyFileError(f"measurements.{measured[0][0]}: {err}") from err
 
-        observables = solver.observables(state)
         for name, _ in measured:
-            missing = [f for f in operators[name].fields if f not in observables]
-            if missing:
+            try:
+                values[name].append(operators[name](state))
+            except KeyError as err:
                 raise StudyFileError(
                     f"measurements.{name}: the checkpoint at t = {t:g} has no field "
-                    f"{', '.join(missing)}"
-                )
-            values[name].append(operators[name](observables))
+                    f"{err.args[0]}"
+                ) from err
 
     return {name: np.array(v) for name, v in values.items()}
 
