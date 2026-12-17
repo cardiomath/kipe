@@ -13,6 +13,7 @@ import numpy as np
 from dolfinx import fem, mesh
 
 from kipe.estimation import estimate
+from kipe.forward_solver import StateWithAlgebraicFields
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import (
     MeasurementOptions,
@@ -143,7 +144,9 @@ class ExpandingCube:
 
     def initial_state(self):
         self._u.x.array[:] = 0
-        return 0.0, {"stretch": np.array([0.0])}
+        return 0.0, StateWithAlgebraicFields(
+            {"stretch": np.array([0.0])}, self.algebraic_fields()
+        )
 
     def propagate(self, t0, t1, state, parameters):
         rate = parameters.get("rate", self.nominal_parameters()["rate"])
@@ -151,7 +154,9 @@ class ExpandingCube:
         self._u.interpolate(
             lambda x: np.vstack((stretch * x[0], np.zeros_like(x[0]), np.zeros_like(x[0])))
         )
-        return {"stretch": np.array([stretch])}
+        return StateWithAlgebraicFields(
+            {"stretch": np.array([stretch])}, self.algebraic_fields()
+        )
 
 
 def test_volume_synthesis_innovation_and_estimation(shared_tmp_path):

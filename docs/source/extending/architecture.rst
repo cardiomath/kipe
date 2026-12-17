@@ -61,10 +61,11 @@ a solver conforms structurally and does not import kipe. It is constructed by th
 ``factory`` named in the study file, with the ``arguments`` given there; from Python, the
 arguments can be any objects, e.g., the solver's own options.
 
-- **Stateless calls.** :meth:`~kipe.forward_solver.ForwardSolver.initial_state` and
-  :meth:`~kipe.forward_solver.ForwardSolver.propagate` take and return the state; a call's
-  result must not depend on earlier calls. The filter propagates every sigma point, each from
-  its own state, one after another, with the same solver instance.
+- **Stateless calls.** :meth:`~kipe.forward_solver.ForwardSolver.initial_state` returns the
+  initial state and its algebraic fields. :meth:`~kipe.forward_solver.ForwardSolver.propagate`
+  takes a state and returns its evolved state and algebraic fields; a call's result must not
+  depend on earlier calls. The filter propagates every sigma point, each from its own state,
+  one after another, with the same solver instance.
 - **Named state fields.** The state is a mapping from field names to numpy arrays, local to
   the MPI rank. A field is ``distributed`` (each entry owned by one rank, e.g., the owned
   degrees of freedom of a finite element function) or ``replicated`` (every rank holds all
@@ -72,11 +73,11 @@ arguments can be any objects, e.g., the solver's own options.
 - **Named parameters.** The solver lists what can be estimated, with nominal values. The study
   lists the estimated parameters by name, each with its prior; parameters it does not list keep
   their nominal values.
-- **Algebraic fields.** ``algebraic_spec`` describes fields outside the propagation state;
-  ``algebraic_fields()`` returns their values for the last state produced by ``initial_state``,
-  ``propagate`` or ``read_checkpoint``. Solvers without algebraic fields return empty mappings.
-  The observation operator combines them with the state immediately before sampling, separately
-  for every sigma point and before the next solver call. The filter uses only ``state_spec``.
+- **Algebraic fields.** ``algebraic_spec`` describes fields outside the propagation state.
+  Each returned state can carry an ``algebraic_fields`` dictionary attribute with its
+  associated values. Iterating over the state exposes only propagation fields. The operator
+  combines both sets for sampling without consulting the solver's current fields; the filter
+  uses only ``state_spec``. Solvers without algebraic fields may return plain dictionaries.
 - **Backend capabilities.** A backend may need more from the solver: FEniCSx samplers need the
   function space of a field (:class:`kipe.fenicsx.forward_solver.SupportsFunctionSpaces`).
   Selecting vertices of tagged facets also needs the mesh's facet tags

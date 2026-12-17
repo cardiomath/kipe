@@ -12,6 +12,7 @@ import pytest
 from kipe import sensitivity
 from kipe.cli import main
 from kipe.estimation import estimate
+from kipe.forward_solver import StateWithAlgebraicFields
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import MeasurementOptions, StudyFileError, StudyOptions, dump_study
 from kipe.synthesis import observe_checkpoints, observe_run, synthesize
@@ -32,20 +33,20 @@ class Solver:
 
     def initial_state(self):
         self._algebraic_fields = {"twice_x": np.array([0.0])}
-        return 0.0, {"x": np.array([0.0])}
+        return 0.0, StateWithAlgebraicFields({"x": np.array([0.0])}, self.algebraic_fields())
 
     def propagate(self, t0, t1, state, parameters):
         assert set(state) == {"x"}
         x = state["x"] + parameters.get("rate", 1.0) * (t1 - t0)
         self._algebraic_fields = {"twice_x": 2 * x}
-        return {"x": x}
+        return StateWithAlgebraicFields({"x": x}, self.algebraic_fields())
 
     def algebraic_fields(self):
         return {name: value.copy() for name, value in self._algebraic_fields.items()}
 
     def read_checkpoint(self, path, t):
         self._algebraic_fields = {} if path == "missing" else {"twice_x": np.array([2 * t])}
-        return {"x": np.array([t])}
+        return StateWithAlgebraicFields({"x": np.array([t])}, self.algebraic_fields())
 
 
 def _measurement(path="unused.npz"):
@@ -57,7 +58,23 @@ def _measurement(path="unused.npz"):
     )
 
 
-def test_each_state_is_measured_before_the_next_solver_call():
+def test_state_snapshot_and_copy_keep_algebraic_fields_separate():
+    fields = {"x": np.array([1.0])}
+    algebraic = {"twice_x": np.array([2.0])}
+    state = StateWithAlgebraicFields(fields, algebraic)
+    copied = state.copy()
+    fields["x"][:] = -1
+    algebraic["twice_x"][:] = -2
+    np.testing.assert_array_equal(state["x"], [1.0])
+    np.testing.assert_array_equal(state.algebraic_fields["twice_x"], [2.0])
+    assert set(state) == set(copied) == {"x"}
+    state["x"][:] = 3
+    state.algebraic_fields["twice_x"][:] = 6
+    np.testing.assert_array_equal(copied["x"], [1.0])
+    np.testing.assert_array_equal(copied.algebraic_fields["twice_x"], [2.0])
+
+
+def test_each_result_keeps_its_algebraic_fields_after_later_calls():
     solver = Solver()
     operator = build_observation_operator("extra", _measurement(), solver)
     t, initial = solver.initial_state()
@@ -68,8 +85,12 @@ def test_each_state_is_measured_before_the_next_solver_call():
     np.testing.assert_allclose(saved, np.array([2.0])[operator.global_indices])
     assert set(a) == set(b) == set(solver.state_spec) == {"x"}
     solver._algebraic_fields = {}
+    np.testing.assert_array_equal(operator(a), saved)
+    np.testing.assert_array_equal(operator(b), np.array([6.0])[operator.global_indices])
+    solver.read_checkpoint("present", 10.0)
+    np.testing.assert_array_equal(operator(a), saved)
     with pytest.raises(KeyError, match="twice_x"):
-        operator(b)
+        operator(dict(b))
 
 
 def test_operator_combines_fields_without_extending_the_propagation_state():

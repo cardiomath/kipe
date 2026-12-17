@@ -24,6 +24,25 @@ type Parameters = dict[str, float]
 """Parameter name -> physical value."""
 
 
+class StateWithAlgebraicFields(dict[str, NDArray_f64]):
+    """State fields with a separate snapshot of their associated algebraic fields.
+
+    Iteration and indexing expose only the propagation state. Construction and ``copy()``
+    copy both sets of arrays, so later changes to the source arrays do not alter this state.
+    Solvers may provide their own dictionary subclass with the same attribute.
+    """
+
+    def __init__(self, state: State, algebraic_fields: dict[str, NDArray_f64]) -> None:
+        super().__init__((name, values.copy()) for name, values in state.items())
+        self.algebraic_fields = {
+            name: values.copy() for name, values in algebraic_fields.items()
+        }
+
+    def copy(self) -> "StateWithAlgebraicFields":
+        """Return an independent copy of the state and its associated algebraic fields."""
+        return StateWithAlgebraicFields(self, self.algebraic_fields)
+
+
 class FieldSpec(Protocol):
     """Layout of one field on the current MPI rank.
 
@@ -55,12 +74,14 @@ class ForwardSolver(Protocol):
     Whatever the solver keeps internally (meshes, assembled operators, parameter objects it
     updates in place) must not make a call's result depend on previous calls.
 
-    States are exchanged as named numpy fields, local to each MPI rank (see
-    :class:`FieldSpec`). Both directions are lenient for solvers: a state passed in is handed
-    over (the solver may modify or reuse its arrays), and returned arrays may share memory with
-    the solver's internal data. They only need to stay valid until the next call, kipe copies
-    whatever it keeps. kipe passes parameters as physical values, any reparameterization is
-    kipe's business.
+    States are dictionaries of named numpy arrays, local to each MPI rank (see
+    :class:`FieldSpec`). A returned state may carry a separate ``algebraic_fields`` dictionary
+    attribute, containing the algebraic values associated with that state. It is not a state
+    entry. Both sets of returned arrays must remain valid: subsequent
+    solver calls must leave them unchanged unless explicitly handed back as input. Input state
+    arrays are handed over and may be modified or reused; callers copy any input they retain.
+    kipe passes parameters as physical
+    values; any reparameterization is kipe's business.
 
     The state must be complete: everything a time step depends on (e.g., previous time levels
     of a multistep scheme, states of lumped-parameter boundary models) is a field of the state,
@@ -72,7 +93,7 @@ class ForwardSolver(Protocol):
 
         Returns:
             - start time ``t0``
-            - initial state, valid until the next call
+            - initial state, with associated algebraic fields when present
         """
         ...
 
@@ -90,19 +111,6 @@ class ForwardSolver(Protocol):
         """Names and rank-local layouts of algebraic fields, disjoint from ``state_spec``.
 
         Return an empty mapping when the solver has no algebraic fields.
-        """
-        ...
-
-    def algebraic_fields(self) -> dict[str, NDArray_f64]:
-        """Return algebraic fields for the state just produced by the solver.
-
-        ``initial_state``, ``propagate`` and ``read_checkpoint`` update these fields.
-        Measurements collect them before the next state-producing call, separately for
-        every sigma point. Values must remain valid until that next call; callers copy
-        arrays they retain. Partial checkpoints may omit unsaved fields.
-
-        Returns:
-            named algebraic fields, or an empty mapping if there are none
         """
         ...
 
@@ -138,7 +146,7 @@ class ForwardSolver(Protocol):
                 Parameters not in ``parameters`` keep their nominal values.
 
         Returns:
-            state at ``t1``, valid until the next call
+            state at ``t1``, with associated algebraic fields when present
 
         Raises:
             ValueError: if ``t1`` cannot be reached exactly (e.g., not on a fixed time grid)
@@ -159,9 +167,9 @@ class SupportsCheckpoints(Protocol):
     def read_checkpoint(self, path: str, t: float) -> State:
         """Return the state at time ``t`` from the checkpoints at ``path``.
 
-        The checkpoint need not hold the full state: the fields it has, in the layout of
-        :attr:`ForwardSolver.state_spec`. Synthesis checks that the fields a measurement
-        observes are among them.
+        The checkpoint may contain only some state and algebraic fields, with the layouts of
+        :attr:`ForwardSolver.state_spec` and :attr:`ForwardSolver.algebraic_spec`. Synthesis
+        checks that the fields a measurement observes are among them.
 
         Args:
             path: location of the checkpoints, as the solver understands it (e.g., the output
@@ -169,7 +177,7 @@ class SupportsCheckpoints(Protocol):
             t: time of the checkpoint
 
         Returns:
-            the fields of the checkpoint at ``t``, valid until the next call
+            the state at ``t``, with its saved algebraic fields attached when present
 
         Raises:
             ValueError: if there is no checkpoint at ``t``, or none can be read at ``path``

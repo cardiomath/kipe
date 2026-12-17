@@ -4,7 +4,6 @@ It combines the spatial sampler :math:`S` (:mod:`kipe.sampling`) and the measure
 :math:`M` (:mod:`kipe.measurements.models`): it maps observables to predicted data.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from mpi4py import MPI
@@ -39,10 +38,6 @@ class ObservationOperator:
     comm: MPI.Comm = field(default_factory=lambda: MPI.COMM_WORLD, repr=False, compare=False)
     """Communicator used to assemble global inputs when the model requests them."""
 
-    _algebraic_fields: Callable[[], dict[str, NDArray_f64]] = field(
-        default=dict, repr=False, compare=False
-    )
-
     _input_indices: list[NDArray_i64] | None = field(
         default=None, init=False, repr=False, compare=False
     )
@@ -73,10 +68,8 @@ class ObservationOperator:
     def __call__(self, state: State) -> NDArray_f64:
         """Predict data from the state and its associated algebraic fields.
 
-        Call before the solver produces its next state.
-
         Args:
-            state: the state just returned by the solver
+            state: the state with its associated algebraic fields, if present
 
         Returns:
             this rank's entries of the predicted data, at the positions :attr:`global_indices`
@@ -90,7 +83,7 @@ class ObservationOperator:
         """Combine state and algebraic fields for sampling.
 
         Args:
-            state: the state just returned by the solver
+            state: the state with its associated algebraic fields, if present
 
         Returns:
             the observable fields
@@ -98,7 +91,8 @@ class ObservationOperator:
         Raises:
             KeyError: on every rank if a required field is missing
         """
-        fields = state | self._algebraic_fields()
+        algebraic_fields: dict[str, NDArray_f64] = getattr(state, "algebraic_fields", {})
+        fields = state | algebraic_fields
         missing = [name for name in self.fields if name not in fields]
         if missing:
             raise KeyError(", ".join(missing))
@@ -184,7 +178,6 @@ def build_observation_operator(
             sampler=sampler,
             model=model,
             comm=comm,
-            _algebraic_fields=solver.algebraic_fields,
         )
     except StudyFileError as err:
         raise StudyFileError(f"measurements.{name}: {err}") from err
