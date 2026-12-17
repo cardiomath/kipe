@@ -110,9 +110,9 @@ class ForwardSolver(Protocol):
     def algebraic_spec(self) -> Mapping[str, FieldSpec]:
         """Names and rank-local layouts of algebraic fields, disjoint from ``state_spec``.
 
-        Return an empty mapping when the solver has no algebraic fields.
+        Defaults to an empty mapping for solvers inheriting this implementation.
         """
-        ...
+        return {}
 
     def nominal_parameters(self) -> Parameters:
         """Return the estimable parameters and their nominal values.

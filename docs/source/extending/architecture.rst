@@ -57,7 +57,7 @@ The forward solver
 ------------------
 
 kipe sees the forward model through :class:`kipe.forward_solver.ForwardSolver`, a protocol:
-a solver conforms structurally and does not import kipe. It is constructed by the
+a solver conforms structurally and does not need to import kipe. It is constructed by the
 ``factory`` named in the study file, with the ``arguments`` given there; from Python, the
 arguments can be any objects, e.g., the solver's own options.
 

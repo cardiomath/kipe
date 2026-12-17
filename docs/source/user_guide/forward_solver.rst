@@ -88,6 +88,10 @@ fields. Returned arrays must remain unchanged by subsequent calls unless handed 
 input. Solvers without algebraic fields may return plain dictionaries and an empty
 ``algebraic_spec``. Measurement ``fields`` in the YAML are unchanged.
 
+Inheriting from :class:`~kipe.forward_solver.ForwardSolver` provides an empty
+``algebraic_spec`` by default. Inheritance is optional; independent solvers must define
+that property themselves.
+
 :class:`~kipe.forward_solver.StateWithAlgebraicFields` is an optional dictionary subclass
 that copies both sets of arrays and preserves them in ``state.copy()``. A solver may provide
 its own dictionary subclass with the same ``algebraic_fields`` attribute.
