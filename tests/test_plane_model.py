@@ -424,6 +424,13 @@ class _AnalyticSolver:
         height = (self.nominal_parameters() | parameters)["height"]
         return {"vertices": _vertices(c=height * t1).ravel()}
 
+    @property
+    def algebraic_spec(self):
+        return {}
+
+    def algebraic_fields(self):
+        return {}
+
 
 @pytest.mark.parametrize("stddev", [1e-4, [1e-4, 2e-4, 3e-4]])
 def test_plane_synthesis_estimation_and_sensitivity(tmp_path, monkeypatch, stddev):

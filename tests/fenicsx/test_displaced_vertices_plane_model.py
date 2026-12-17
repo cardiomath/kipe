@@ -41,6 +41,13 @@ def test_displaced_vertices_to_plane_coefficients():
             assert field == "u"
             return tags
 
+        @property
+        def algebraic_spec(self):
+            return {}
+
+        def algebraic_fields(self):
+            return {}
+
     options = MeasurementOptions(
         fields=["u"],
         data=NumpyDataOptions(type="numpy", path="unused.npz"),

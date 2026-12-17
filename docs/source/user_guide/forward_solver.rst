@@ -58,6 +58,8 @@ The interface
      - what kipe uses it for
    * - :attr:`~kipe.forward_solver.ForwardSolver.state_spec`
      - the names of the state fields and their layout on this rank
+   * - :attr:`~kipe.forward_solver.ForwardSolver.algebraic_spec`
+     - the names and layouts of algebraic fields, or an empty mapping
    * - :meth:`~kipe.forward_solver.ForwardSolver.initial_state`
      - the start time and the initial state
    * - :meth:`~kipe.forward_solver.ForwardSolver.nominal_parameters`
@@ -79,6 +81,21 @@ What kipe relies on
 - On each rank, state fields must match the names, layout and local sizes in ``state_spec``
   (:class:`~kipe.forward_solver.FieldSpec`).
 
+A returned state may carry an ``algebraic_fields`` dictionary attribute containing its
+associated algebraic values. These are separate from the dictionary entries used for
+propagation. The operator combines them for sampling without reading the solver's current
+fields. Returned arrays must remain unchanged by subsequent calls unless handed back as
+input. Solvers without algebraic fields may return plain dictionaries and an empty
+``algebraic_spec``. Measurement ``fields`` in the YAML are unchanged.
+
+Inheriting from :class:`~kipe.forward_solver.ForwardSolver` provides an empty
+``algebraic_spec`` by default. Inheritance is optional; independent solvers must define
+that property themselves.
+
+:class:`~kipe.forward_solver.StateWithAlgebraicFields` is an optional dictionary subclass
+that copies both sets of arrays and preserves them in ``state.copy()``. A solver may provide
+its own dictionary subclass with the same ``algebraic_fields`` attribute.
+
 If ``propagate`` raises an exception, the estimation stops, and the log shows the step, the
 times and the parameters of the sigma point that failed.
 
@@ -88,8 +105,9 @@ Optional capabilities
 Some features need more from the solver, again as structural protocols:
 
 - :class:`~kipe.forward_solver.SupportsCheckpoints`: ``read_checkpoint(path, t)`` reads the
-  state at time ``t`` from the checkpoints of an earlier run. Synthesis then generates data
-  from them instead of running the solver (:doc:`synthetic_data`).
+  state at time ``t`` from the checkpoints of an earlier run, with any saved algebraic
+  fields attached.
+  Synthesis then generates data from them instead of running the solver (:doc:`synthetic_data`).
 - :class:`~kipe.fenicsx.forward_solver.SupportsFunctionSpaces`: ``function_space(field)``
   returns the function space of a distributed field. The FEniCSx samplers need it to
   interpolate a field onto a measurement mesh or to evaluate it at points
@@ -104,7 +122,7 @@ Checking a solver
 
 - ``kipe list-parameters study.yaml`` builds the solver, checks it against the protocol, and
   lists its parameters with their nominal values; ``kipe list-fields study.yaml`` lists its
-  state fields.
+  observable fields, including any algebraic fields.
 - **Statelessness** is easy to test directly: two calls of ``propagate`` from the same state
   (passed as copies, since ``propagate`` may modify it) and with the same parameters, with
   another call in between, return the same state.

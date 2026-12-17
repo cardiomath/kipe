@@ -12,12 +12,15 @@ Each measurement is an entry under ``measurements`` in the study file, by name. 
    :start-at: measurements:
    :end-before: synthesis:
 
-A measurement names the state ``fields`` it observes, its ``times``, where its ``data`` are
+A measurement names the ``fields`` it observes, its ``times``, where its ``data`` are
 stored, and its ``noise``. For spatially distributed fields, it also specifies how the fields
 are brought to the measurement locations (``spatial_sampling``).
 ``kipe list-fields study.yaml`` lists the solver's fields, with their kind, size and, for a
 FEniCSx solver, their function space. :doc:`../reference/study_file` lists all keys of
 ``measurements.<name>``; this page explains how they work together.
+
+Observable fields may be state fields or algebraic fields exposed by the solver. Both are
+selected with ``fields``; no additional YAML option is needed.
 
 From the model state to the data
 --------------------------------
@@ -124,6 +127,28 @@ nonempty. Cell tags are not supported.
 The observed field must be a displacement vector with one component per spatial dimension.
 Coordinates are returned vertex by vertex as a flat array (``x0, y0, z0, x1, y1, z1, ...`` in
 3D). Only mesh vertices are selected, including when using higher-order elements.
+
+``fenicsx.volume``
+^^^^^^^^^^^^^^^^^^
+
+Returns one scalar: the deformed volume of all cells with the selected ``tag`` in a
+three-dimensional mesh. The observed field must be a three-component displacement relative
+to the unchanged reference mesh:
+
+.. code-block:: yaml
+
+    fields: [displacement]
+    spatial_sampling:
+      type: fenicsx.volume
+      tag: 50
+
+Replace ``displacement`` with the field name exposed by your solver. The solver must provide
+``function_space(field)`` and ``cell_tags(field)`` for that field's mesh. Use a cell tag from
+the loaded mesh, not a facet tag or a geometric entity ID. All cells with that tag contribute
+to the same volume; regions to be measured separately need distinct cell tags.
+
+The result is in cubic mesh-coordinate units (e.g., cubic metres for coordinates in metres).
+The deformation must preserve orientation; inverted cells are not detected by this sampler.
 
 Another sampler? :doc:`../extending/write_a_sampler` walks through ``fenicsx.points``, step by
 step.

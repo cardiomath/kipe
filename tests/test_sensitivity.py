@@ -62,6 +62,13 @@ class _LinearSolver:
         p = self.nominal_parameters() | parameters
         return {"y": np.array([p["a"] * t1 + p["b"], 2 * p["a"] - p["b"] * t1])}
 
+    @property
+    def algebraic_spec(self):
+        return {}
+
+    def algebraic_fields(self):
+        return {}
+
 
 @pytest.fixture
 def linear(monkeypatch):

@@ -111,6 +111,15 @@ class Solver:
         """Names and layout of the state fields: one distributed field, ``u``."""
         return {"u": FieldSpec(local_size=self._n_owned)}
 
+    @property
+    def algebraic_spec(self) -> dict[str, FieldSpec]:
+        """Empty layout: this model has no algebraic fields."""
+        return {}
+
+    def algebraic_fields(self) -> dict[str, NDArray_f64]:
+        """Return an empty mapping: this model has no algebraic fields."""
+        return {}
+
     def nominal_parameters(self) -> Parameters:
         """Return the estimable parameters and their nominal values.
 

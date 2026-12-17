@@ -421,13 +421,13 @@ def observe_checkpoints(
             raise StudyFileError(f"measurements.{measured[0][0]}: {err}") from err
 
         for name, _ in measured:
-            missing = [f for f in operators[name].fields if f not in state]
-            if missing:
+            try:
+                values[name].append(operators[name](state))
+            except KeyError as err:
                 raise StudyFileError(
                     f"measurements.{name}: the checkpoint at t = {t:g} has no field "
-                    f"{', '.join(missing)}"
-                )
-            values[name].append(operators[name](state))
+                    f"{err.args[0]}"
+                ) from err
 
     return {name: np.array(v) for name, v in values.items()}
 
