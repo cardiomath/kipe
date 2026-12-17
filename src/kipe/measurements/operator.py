@@ -86,7 +86,7 @@ class ObservationOperator:
             state: the state with its associated algebraic fields, if present
 
         Returns:
-            the observable fields
+            only the requested observable fields, in measurement order
 
         Raises:
             KeyError: on every rank if a required field is missing
@@ -96,7 +96,7 @@ class ObservationOperator:
         missing = [name for name in self.fields if name not in fields]
         if missing:
             raise KeyError(", ".join(missing))
-        return fields
+        return {name: fields[name] for name in self.fields}
 
     def predict(self, y: NDArray_f64) -> NDArray_f64:
         """Apply the model, assembling global input and distributing failures if requested.

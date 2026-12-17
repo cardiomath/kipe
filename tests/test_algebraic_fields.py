@@ -15,6 +15,7 @@ from kipe.estimation import estimate
 from kipe.forward_solver import StateWithAlgebraicFields
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import MeasurementOptions, StudyFileError, StudyOptions, dump_study
+from kipe.sampling import ArraySampler
 from kipe.synthesis import observe_checkpoints, observe_run, synthesize
 
 COMM = MPI.COMM_WORLD
@@ -103,6 +104,34 @@ def test_operator_combines_fields_without_extending_the_propagation_state():
     np.testing.assert_array_equal(operator(state), expected)
     assert set(state) == set(solver.state_spec) == {"x"}
     np.testing.assert_array_equal(state["x"], [3.0])
+
+
+@pytest.mark.parametrize(
+    ("selected", "expected"),
+    [
+        (["twice_x", "x"], [6.0, 3.0]),
+        (["x", "twice_x"], [3.0, 6.0]),
+        (["twice_x"], [6.0]),
+        (["x"], [3.0]),
+    ],
+)
+def test_custom_sampler_receives_only_selected_fields_in_measurement_order(selected, expected):
+    class MappingOrderSampler(ArraySampler):
+        def sample(self, fields):
+            assert list(fields) == selected
+            if COMM.rank != 0:
+                return np.empty(0)
+            return np.concatenate(list(fields.values()))
+
+    solver = Solver()
+    _, state = solver.initial_state()
+    state = solver.propagate(0, 1, state, {"rate": 3.0})
+    operator = build_observation_operator(
+        "selected", replace(_measurement(), fields=selected), solver
+    )
+    sampler = MappingOrderSampler(selected, solver.state_spec | solver.algebraic_spec, COMM)
+    operator = replace(operator, sampler=sampler)
+    np.testing.assert_array_equal(operator(state), np.array(expected)[operator.global_indices])
 
 
 def test_run_and_checkpoint_algebraic_fields():
