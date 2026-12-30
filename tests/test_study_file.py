@@ -178,6 +178,38 @@ parameters:
     ]  # fmt: skip
 
 
+def test_list_parameters_shows_the_range_of_random_starts(tmp_path, capsys):
+    """With a random start, a column shows its physical range, relative to each mean: for log
+    within a factor of e^0.5, for multiplicative within ±50 %."""
+    parameters = """
+parameters:
+  reparameterization: multiplicative
+  priors:
+    c: {relative_stddev: 0.5, mean: 3.0}
+    a: {reparameterization: log, relative_stddev: 0.1, mean: 0.2}
+estimation:
+  random_start: {type: uniform, relative_half_width: 0.5}
+"""
+    assert main(["list-parameters", str(_write(tmp_path, STUDY + parameters))]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].split()[-1] == "start"
+    assert lines[1].split()[-2:] == ["[0.121,", "0.33]"]  # 0.2 e^±0.5
+    assert lines[3].split()[-2:] == ["[1.5,", "4.5]"]  # 3 ± 50 %
+
+
+def test_list_parameters_rejects_random_starts_of_additive_parameters(tmp_path, capsys):
+    parameters = """
+parameters:
+  reparameterization: additive
+  priors:
+    a: {stddev: 0.1, mean: 0.2}
+estimation:
+  random_start: {type: normal, relative_stddev: 0.1}
+"""
+    assert main(["list-parameters", str(_write(tmp_path, STUDY + parameters))]) == 1
+    assert "not yet additive ones (a)" in capsys.readouterr().err
+
+
 def test_list_fields(tmp_path, capsys):
     study = StudyOptions(
         output=OutputOptions(path=str(tmp_path / "results")),

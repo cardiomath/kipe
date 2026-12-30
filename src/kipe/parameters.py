@@ -13,7 +13,14 @@ import numpy as np
 
 from kipe._types import NDArray_f64
 from kipe.forward_solver import Parameters
-from kipe.options import ParametersOptions, Reparameterization, StudyFileError
+from kipe.options import (
+    NormalStartOptions,
+    ParametersOptions,
+    RandomStartOptions,
+    Reparameterization,
+    StudyFileError,
+    UniformStartOptions,
+)
 
 
 @dataclass(frozen=True)
@@ -224,6 +231,72 @@ class Parameterization:
             :math:`\theta` at the anchors
         """
         return np.array([parameter.anchor_theta() for parameter in self.parameters])
+
+    def draw_start(self, options: RandomStartOptions, realization: int) -> NDArray_f64:
+        r"""Return a random start, drawn around the anchors.
+
+        Each parameter is drawn independently, in :math:`\theta`.
+
+        Args:
+            options: the distribution, its relative width and the seed
+            realization: the noise realization, which selects the draw together with the seed
+
+        Returns:
+            :math:`\theta` of the start, in the order of :attr:`parameters`
+        """
+        width = self._random_start_width(options)
+        rng = np.random.default_rng([options.seed, realization])
+        p = len(self.parameters)
+        match options:
+            case UniformStartOptions():
+                return self.anchor_theta() + rng.uniform(-1.0, 1.0, p) * width
+            case NormalStartOptions():
+                return self.anchor_theta() + rng.normal(0.0, 1.0, p) * width
+            case _:
+                assert_never(options)
+
+    def start_range(self, options: RandomStartOptions) -> list[tuple[float, float]]:
+        r"""Return the physical range of the random starts.
+
+        The interval of ``uniform``, the :math:`\pm 1` standard deviation range of ``normal``.
+
+        Args:
+            options: the distribution and its relative width
+
+        Returns:
+            (lower, upper) physical value per parameter
+        """
+        width = self._random_start_width(options)
+        return self.physical_range(self.anchor_theta(), np.full(len(self.parameters), width))
+
+    def _random_start_width(self, options: RandomStartOptions) -> float:
+        r"""Return the relative width of the random starts.
+
+        It is the same in :math:`\theta` of all parameters, which must be relative (``log`` or
+        ``multiplicative``).
+
+        Args:
+            options: the distribution and its relative width
+
+        Returns:
+            the half width of ``uniform``, the standard deviation of ``normal``
+
+        Raises:
+            StudyFileError: if a parameter is ``additive``
+        """
+        additive = [p.name for p in self.parameters if p.reparameterization == "additive"]
+        if additive:
+            raise StudyFileError(
+                "estimation.random_start: random starts support log and multiplicative "
+                f"parameters, not yet additive ones ({', '.join(additive)})"
+            )
+        match options:
+            case UniformStartOptions():
+                return options.relative_half_width
+            case NormalStartOptions():
+                return options.relative_stddev
+            case _:
+                assert_never(options)
 
     def to_physical(self, theta: NDArray_f64) -> Parameters:
         r"""Map :math:`\theta` to physical values, as passed to the forward solver.

@@ -155,6 +155,7 @@ def test_parameter_validation_errors_are_restartable_only_with_acceleration(
     estimation._completed_iterations = 0
     estimation._iterations = 2
     estimation._acceleration = AccelerationOptions() if accelerated else None
+    estimation._start = np.zeros(1)
 
     def validate_physical(theta):
         raise error
@@ -185,6 +186,7 @@ def test_solver_errors_are_not_invalid_acceleration_points(monkeypatch, error):
     estimation._completed_iterations = 0
     estimation._iterations = 2
     estimation._acceleration = AccelerationOptions()
+    estimation._start = np.zeros(1)
     estimation._parameterization = SimpleNamespace(
         anchor_theta=lambda: np.zeros(1), validate_physical=lambda theta: None
     )

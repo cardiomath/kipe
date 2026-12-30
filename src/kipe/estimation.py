@@ -23,7 +23,7 @@ import time
 from collections.abc import Mapping, Sequence
 from importlib.metadata import version
 from pathlib import Path
-from typing import Any
+from typing import Any, assert_never
 
 from mpi4py import MPI
 
@@ -58,8 +58,11 @@ from kipe.measurements.data import (
 from kipe.measurements.operator import build_observation_operator
 from kipe.options import (
     EstimationOptions,
+    NormalStartOptions,
+    RandomStartOptions,
     StudyFileError,
     StudyOptions,
+    UniformStartOptions,
     data_path,
     estimation_directory,
 )
@@ -84,6 +87,8 @@ class Estimation:
         comm: communicator over which the model state is distributed
         completed_steps: the steps of the completed outer iterations of an earlier,
             interrupted run of the same estimation, which this one continues
+        realization: the noise realization whose data are used, which selects the random
+            start (``options.random_start``)
 
     Raises:
         ValueError: if two measurements have the same name
@@ -99,6 +104,7 @@ class Estimation:
         output: Path,
         comm: MPI.Comm = MPI.COMM_WORLD,
         completed_steps: Sequence[Step] = (),
+        realization: int = 0,
     ) -> None:
         self._solver = solver
         self._parameterization = parameterization
@@ -106,6 +112,13 @@ class Estimation:
         self._iterations = options.iterations
         self._sigma_points = options.sigma_points
         self._acceleration = options.acceleration
+        self._start_options = options.random_start
+        self._realization = realization
+        self._start = (
+            parameterization.anchor_theta()
+            if options.random_start is None
+            else parameterization.draw_start(options.random_start, realization)
+        )
         self._output = output
         self._comm = comm
 
@@ -119,6 +132,14 @@ class Estimation:
         )
         self._history = History(output, parameterization.names, comm, completed_steps)
         self._completed_iterations = count_iterations(completed_steps)
+
+    @property
+    def start(self) -> Parameters:
+        """The start of the first pass, as physical values.
+
+        The prior means, or the random start of ``options.random_start``.
+        """
+        return self._parameterization.to_physical(self._start)
 
     @property
     def times(self) -> list[float]:
@@ -194,13 +215,13 @@ class Estimation:
             return filter_state.theta
 
         if self._acceleration is None:
-            theta = steps[-1].theta if steps else self._parameterization.anchor_theta()
+            theta = steps[-1].theta if steps else self._start
             for _ in range(self._completed_iterations, self._iterations):
                 theta = estimate_single_iteration(theta)
         else:
             run_acceleration(
                 estimate_single_iteration,
-                self._parameterization.anchor_theta(),
+                self._start,
                 self._acceleration,
                 self._iterations,
             )
@@ -228,17 +249,28 @@ class Estimation:
                 self._acceleration.memory,
                 self._acceleration.regularization,
             )
+        if self._start_options is not None:
+            logger.info(
+                "    %-14s%s (seed %d, realization %d)",
+                "start",
+                _describe_start(self._start_options),
+                self._start_options.seed,
+                self._realization,
+            )
         logger.info("    %-14s%d", "steps", len(self._schedule))
         logger.info("    %-14s%d", "MPI ranks", self._comm.size)
         logger.info("")
 
         parameters = [("parameter", "reparameterization", "initial", "1σ range")]
-        ranges = self._parameterization.one_sigma_range()
+        ranges = self._parameterization.physical_range(
+            self._start, self._parameterization.stddev_theta()
+        )
+        start = self.start
         for p, (lower, upper) in zip(self._parameterization.parameters, ranges, strict=True):
             parameters.append((
                 p.name,
                 p.reparameterization,
-                f"{p.anchor:.4g}",
+                f"{start[p.name]:.4g}",
                 f"[{lower:.4g}, {upper:.4g}]",
             ))
         for line in format_table(parameters, "<<><"):
@@ -463,7 +495,14 @@ def estimate(
     )
     measurements = _build_measurements(study, solver, comm, realization)
     estimation = Estimation(
-        solver, parameterization, measurements, study.estimation, output, comm, completed_steps
+        solver,
+        parameterization,
+        measurements,
+        study.estimation,
+        output,
+        comm,
+        completed_steps,
+        realization,
     )
 
     run: dict[str, Any] = {"assimilation_times": estimation.times}
@@ -475,12 +514,36 @@ def estimate(
         }
     if study.synthesis.realizations > 1:
         run["realization"] = realization
+    if study.estimation.random_start is not None:
+        run["start"] = estimation.start
     run["data"] = data
     if completed_iterations:
         run["resumed_after_iteration"] = completed_iterations
 
     with recorded_run(output, study, run, comm):
         return estimation.run()
+
+
+def _describe_start(options: RandomStartOptions) -> str:
+    """Return a description of the random start for the log.
+
+    Args:
+        options: the distribution of the start and its width
+
+    Returns:
+        e.g., ``uniform within ±0.3 (relative) of the prior means``
+    """
+    match options:
+        case UniformStartOptions():
+            return (
+                f"uniform within ±{options.relative_half_width:g} (relative) of the prior means"
+            )
+        case NormalStartOptions():
+            return (
+                f"normal with relative stddev {options.relative_stddev:g} around the prior means"
+            )
+        case _:
+            assert_never(options)
 
 
 def _table_header(names: list[str]) -> str:
