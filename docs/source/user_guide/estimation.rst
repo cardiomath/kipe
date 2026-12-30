@@ -52,6 +52,39 @@ it to ``null`` for ordinary ROUKF iterations.
 Acceleration selects the starting parameters for the next ROUKF pass and can reduce the
 number of passes needed to converge.
 
+Random start
+------------
+
+By default, every estimation starts at the prior means. To start each noise realization
+elsewhere, add a ``random_start`` to ``estimation``:
+
+.. code-block:: yaml
+
+    estimation:
+      iterations: 4
+      random_start:
+        type: uniform
+        relative_half_width: 0.3  # log: within ±0.3 in ln, a factor of e^0.3 ≈ 1.35
+        seed: 0
+
+The first pass then starts at a draw around the prior means, independently for each parameter,
+with ``numpy.random.default_rng([seed, r])`` for realization :math:`r`: each realization starts
+elsewhere, and the same realization always at the same point, also when resumed. The width is
+relative to the means, as the priors' ``relative_stddev``, so one value fits parameters of any
+order of magnitude. ``type: uniform`` draws within ``relative_half_width`` of the means,
+uniformly in :math:`\theta`; ``type: normal`` draws with a ``relative_stddev``: with that of the
+priors, the starts are draws from the prior, as in the Bayesian setting. Random starts support
+``log`` and ``multiplicative`` parameters, not yet ``additive`` ones.
+
+The prior means remain the anchors of :math:`\theta` and the priors' standard deviations are
+unchanged, so all realizations share one :math:`\theta`. ``kipe list-parameters`` shows the
+physical range of the starts, the log and ``run.yaml`` the drawn start of a run.
+
+In a twin experiment with the prior means at the truth, the realizations then start at random
+distances and in random directions from it, instead of all from the same point. Whether the
+estimates forget their start shows in a second study with another ``seed``: the same data, other
+starts.
+
 
 Results
 -------

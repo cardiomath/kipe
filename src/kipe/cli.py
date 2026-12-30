@@ -327,7 +327,8 @@ def _list_parameters(args: argparse.Namespace) -> None:
     """Print the solver's estimable parameters and their nominal values.
 
     If the study file selects parameters, also print their prior mean, standard deviation
-    and the resulting physical 1σ range.
+    and the resulting physical 1σ range; with random starts
+    (``estimation.random_start``), also the physical range of the starts.
 
     Args:
         args: parsed command line arguments, with the path to the study file
@@ -336,13 +337,17 @@ def _list_parameters(args: argparse.Namespace) -> None:
     solver = build_forward_solver(study.forward_solver, _info_directory(study))
     nominal = solver.nominal_parameters()
 
-    selected: dict[str, tuple[str, str, str, str]] = {}
+    selected: dict[str, tuple[str, ...]] = {}
+    start = study.estimation.random_start
 
     if study.parameters is not None:
         parameterization = build_parameterization(study.parameters, nominal.keys())
         ranges = parameterization.one_sigma_range()
+        start_ranges = parameterization.start_range(start) if start is not None else None
 
-        for parameter, (lower, upper) in zip(parameterization.parameters, ranges, strict=True):
+        for i, (parameter, (lower, upper)) in enumerate(
+            zip(parameterization.parameters, ranges, strict=True)
+        ):
             prior = study.parameters.priors[parameter.name]
             if prior.relative_stddev is not None:
                 stddev = f"{prior.relative_stddev:.3g} (relative)"
@@ -355,13 +360,25 @@ def _list_parameters(args: argparse.Namespace) -> None:
                 stddev,
                 f"[{lower:.3g}, {upper:.3g}]",
             )
+            if start_ranges is not None:
+                start_lower, start_upper = start_ranges[i]
+                selected[parameter.name] += (f"[{start_lower:.3g}, {start_upper:.3g}]",)
 
-    rows: list[tuple[str, ...]] = [
-        ("parameter", "nominal", "reparameterization", "mean", "stddev", "1σ range")
-    ]
+    header: tuple[str, ...] = (
+        "parameter",
+        "nominal",
+        "reparameterization",
+        "mean",
+        "stddev",
+        "1σ range",
+    )
+    if start is not None and study.parameters is not None:
+        # uniform: the interval of the starts; normal: their 1σ range
+        header += ("start" if start.type == "uniform" else "start 1σ range",)
+    rows: list[tuple[str, ...]] = [header]
 
     for name, value in nominal.items():
-        rows.append((name, f"{value:g}", *selected.get(name, ("", "", "", ""))))
+        rows.append((name, f"{value:g}", *selected.get(name, ("",) * (len(header) - 2))))
 
     if not selected:
         rows = [row[:2] for row in rows]

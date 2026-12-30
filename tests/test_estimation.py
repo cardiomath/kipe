@@ -20,6 +20,7 @@ from kipe.measurements.data import Measurement, read_numpy, write_numpy
 from kipe.measurements.models import DifferenceModel, MeasurementModel
 from kipe.measurements.operator import ObservationOperator
 from kipe.options import (
+    AccelerationOptions,
     EstimationOptions,
     ForwardSolverOptions,
     MeasurementOptions,
@@ -33,6 +34,7 @@ from kipe.options import (
     StudyOptions,
     SynthesisOptions,
     TimeRange,
+    UniformStartOptions,
     dump_study,
     load_study,
 )
@@ -568,6 +570,71 @@ def test_realizations(tmp_path, capsys):
     assert main(["plot-estimation", study, "--terminal", "--realization", "2"]) == 0
 
 
+def _start_study(
+    path: Path,
+    *,
+    seed: int = 0,
+    iterations: int = 1,
+    acceleration: bool = False,
+    realizations: int = 2,
+) -> str:
+    """Write the study of :func:`_options` on the short times, with a random start within
+    ±0.3 of the prior means; return its path."""
+    options = _options(path, times=SHORT, iterations=iterations, realizations=realizations)
+    estimation = replace(
+        options.estimation,
+        random_start=UniformStartOptions(type="uniform", relative_half_width=0.3, seed=seed),
+        acceleration=AccelerationOptions() if acceleration else None,
+    )
+    study = path / "study.yaml"
+    dump_study(replace(options, estimation=estimation), study)
+    return str(study)
+
+
+@pytest.mark.parametrize("acceleration", [False, True])
+def test_random_start(tmp_path, acceleration):
+    """Each realization starts at its own draw around the prior means, with the prior's
+    uncertainty, with or without acceleration; the log and run.yaml record the start."""
+    study = _start_study(tmp_path, iterations=2, acceleration=acceleration)
+    assert main(["synthesis", study, "--log-level", "warning"]) == 0
+    assert main(["estimation", study, "--log-level", "warning"]) == 0
+
+    starts = []
+    for r in range(2):
+        output = _estimation(tmp_path) / f"r{r}"
+        history = np.load(output / "history.npz")
+        expected = np.random.default_rng([0, r]).uniform(-1.0, 1.0, 3) * 0.3
+        np.testing.assert_array_equal(history["theta"][0], expected)
+        np.testing.assert_allclose(history["P_theta"][0], 0.2**2 * np.eye(3), atol=1e-15)
+        initial = np.array(list(INITIAL.values()))  # the anchors: log, theta relative to them
+        np.testing.assert_allclose(history["parameters"][0], initial * np.exp(expected))
+        assert "start:" in (output / "run.yaml").read_text()
+        log = (output / "kipe.log").read_text()
+        assert (
+            f"uniform within ±0.3 (relative) of the prior means (seed 0, realization {r})" in log
+        )
+        starts.append(history["theta"][0])
+    assert not np.allclose(starts[0], starts[1])
+
+
+def test_another_seed_starts_elsewhere_on_the_same_data(tmp_path):
+    """Another seed gives another start for the same data, e.g., to separate the effect of
+    the start from that of the noise."""
+    study = _start_study(tmp_path, realizations=1)
+    assert main(["synthesis", study, "--log-level", "warning"]) == 0
+    assert main(["estimation", study, "--log-level", "warning"]) == 0
+    first = _history(tmp_path)["theta"][0]
+
+    study = _start_study(tmp_path, seed=1, realizations=1)
+    assert main(["estimation", study, "--log-level", "warning"]) == 0
+    second = _history(tmp_path)["theta"][0]
+
+    assert not np.allclose(first, second)
+    np.testing.assert_array_equal(
+        second, np.random.default_rng([1, 0]).uniform(-1.0, 1.0, 3) * 0.3
+    )
+
+
 SHORT = [0.5, 1.0, 1.5, 2.0]  # 4 steps of 4 sigma points (simplex, 3 parameters)
 
 
@@ -640,6 +707,27 @@ def test_resume_with_more_iterations(tmp_path, reference):
     study = str(_study(tmp_path, times=SHORT, iterations=2))
     assert main(["estimation", study, "--resume", "--log-level", "warning"]) == 0
     _assert_same_history(reference, _estimation(tmp_path))
+
+
+def test_resume_with_a_random_start(tmp_path, monkeypatch):
+    """The resumed estimation draws the same start: bit for bit the uninterrupted one."""
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    study = _start_study(reference, iterations=2, realizations=1)
+    assert main(["synthesis", study, "--log-level", "warning"]) == 0
+    assert main(["estimation", study, "--log-level", "warning"]) == 0
+
+    path = tmp_path / "interrupted"
+    path.mkdir()
+    study = _start_study(path, iterations=2, realizations=1)
+    assert main(["synthesis", study, "--log-level", "warning"]) == 0
+    with monkeypatch.context() as patch:
+        _interrupt(patch, after=16 + 5)  # in the second iteration
+        with pytest.raises(RuntimeError, match="interrupted"):
+            main(["estimation", study, "--log-level", "warning"])
+    assert main(["estimation", study, "--resume", "--log-level", "warning"]) == 0
+
+    _assert_same_history(_estimation(reference), _estimation(path))
 
 
 def test_resume_a_complete_estimation(tmp_path, reference):

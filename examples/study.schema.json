@@ -164,6 +164,18 @@
           ],
           "default": null,
           "description": "Optional SciPy-based acceleration, e.g., ``{memory: 5}``; omitted or null keeps\nordinary ROUKF iterations."
+        },
+        "random_start": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RandomStartOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional random start of the first pass, one draw for each noise realization.\n\nThe draws are around the prior means, e.g., ``{type: uniform, relative_half_width: 0.3}``;\nomitted or null starts at the prior means. The prior means remain the anchors of\n:math:`\\theta` and the priors' standard deviations are unchanged: only the start moves, and\nall realizations share one :math:`\\theta`. In a twin experiment with the prior means at\nthe truth, the realizations start at random distances and in random directions from it.\nFor ``log`` and ``multiplicative`` parameters (not yet for ``additive`` ones)."
         }
       },
       "title": "EstimationOptions",
@@ -376,6 +388,37 @@
       "title": "NoiseOptions",
       "type": "object"
     },
+    "NormalStartOptions": {
+      "additionalProperties": false,
+      "description": "Random starts, normally distributed around the prior means.\n\nEach parameter is drawn independently from a normal distribution in :math:`\\theta` around\nits prior mean. With the priors' ``relative_stddev``, the starts are draws from the prior:\nthe twin experiment then matches the Bayesian setting, in which the truth is a draw from\nthe prior. The distribution is unbounded: rare starts are far from the mean.",
+      "properties": {
+        "type": {
+          "const": "normal",
+          "description": "Kind of the distribution.",
+          "title": "Type",
+          "type": "string"
+        },
+        "relative_stddev": {
+          "description": "Standard deviation, relative to the prior mean.\n\nAs the priors' ``relative_stddev``, for ``log`` parameters in :math:`\\ln \\phi`.",
+          "exclusiveMinimum": 0,
+          "title": "Relative Stddev",
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "description": "Seed of the draw, combined with the realization, as for ``uniform``.",
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "relative_stddev"
+      ],
+      "title": "NormalStartOptions",
+      "type": "object"
+    },
     "NumpyDataOptions": {
       "additionalProperties": false,
       "description": "Measurement data in a numpy ``.npz`` file.\n\nThe file holds the arrays ``times``, shape ``(n,)``, and ``values``, shape ``(n, m)``: m\nvalues at each of the n times.",
@@ -580,6 +623,23 @@
       "title": "PointSamplingOptions",
       "type": "object"
     },
+    "RandomStartOptions": {
+      "discriminator": {
+        "mapping": {
+          "normal": "#/$defs/NormalStartOptions",
+          "uniform": "#/$defs/UniformStartOptions"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/UniformStartOptions"
+        },
+        {
+          "$ref": "#/$defs/NormalStartOptions"
+        }
+      ]
+    },
     "Reparameterization": {
       "enum": [
         "log",
@@ -757,6 +817,37 @@
           "$ref": "#/$defs/DataTruthOptions"
         }
       ]
+    },
+    "UniformStartOptions": {
+      "additionalProperties": false,
+      "description": "Random starts, uniform around the prior means.\n\nEach parameter is drawn independently, uniformly in :math:`\\theta` within\n``relative_half_width`` of its prior mean.",
+      "properties": {
+        "type": {
+          "const": "uniform",
+          "description": "Kind of the distribution.",
+          "title": "Type",
+          "type": "string"
+        },
+        "relative_half_width": {
+          "description": "Half width of the interval, relative to the prior mean.\n\nAs the priors' ``relative_stddev``: e.g., 0.3 for :math:`\\pm` 30 %, for ``log`` parameters\nin :math:`\\ln \\phi`, i.e., within a factor of :math:`e^{0.3} \\approx 1.35`. One value for\nall parameters, whatever their order of magnitude.",
+          "exclusiveMinimum": 0,
+          "title": "Relative Half Width",
+          "type": "number"
+        },
+        "seed": {
+          "default": 0,
+          "description": "Seed of the draw, combined with the realization.\n\nThe draw of realization :math:`r` is ``numpy.random.default_rng([seed, r])``, so that each\nrealization starts elsewhere and the same realization always at the same point (also when\nresumed). Another seed gives other starts for the same data, e.g., to separate the effect\nof the start from that of the noise.",
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "type",
+        "relative_half_width"
+      ],
+      "title": "UniformStartOptions",
+      "type": "object"
     }
   },
   "additionalProperties": false,

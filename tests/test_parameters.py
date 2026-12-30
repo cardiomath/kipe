@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from kipe.options import ParametersOptions, StudyFileError
+from kipe.options import (
+    NormalStartOptions,
+    ParametersOptions,
+    StudyFileError,
+    UniformStartOptions,
+)
 from kipe.parameters import EstimatedParameter, build_parameterization
 
 AVAILABLE = ("a", "b", "c")  # the forward solver's parameters
@@ -220,3 +225,90 @@ def test_validate_physical_rejects_unrepresentable_parameters(kind, theta, error
     })
     with pytest.raises(error):
         parameterization.validate_physical(np.array([theta]))
+
+
+@pytest.mark.parametrize(
+    ("reparameterization", "half_width", "phi_range"),
+    [
+        ("log", np.log(1.4), (2.0 / 1.4, 2.0 * 1.4)),  # within a factor of 1.4
+        ("multiplicative", 0.3, (1.4, 2.6)),  # within 30 % of the mean
+    ],
+)
+def test_draw_uniform_start(reparameterization, half_width, phi_range):
+    """A uniform start: within the relative half width around the anchor; the same for the
+    same seed and realization."""
+    parameterization = _build({
+        "reparameterization": reparameterization,
+        "priors": {"c": {"mean": 2.0, "relative_stddev": 0.1}},
+    })
+    options = UniformStartOptions(type="uniform", relative_half_width=half_width, seed=3)
+
+    starts = np.array([parameterization.draw_start(options, r) for r in range(200)])
+    phi = np.array([parameterization.to_physical(start)["c"] for start in starts])
+    assert phi_range[0] <= phi.min() < phi.max() <= phi_range[1]
+    # uniform: the draws fill the interval, not only its middle
+    width = phi_range[1] - phi_range[0]
+    assert phi.max() - phi.min() > 0.9 * width
+    np.testing.assert_allclose(parameterization.start_range(options), [phi_range])
+
+    np.testing.assert_array_equal(parameterization.draw_start(options, 7), starts[7])
+    other = UniformStartOptions(type="uniform", relative_half_width=half_width, seed=4)
+    assert parameterization.draw_start(other, 7) != pytest.approx(starts[7])
+
+
+def test_draw_start_is_independent_per_parameter():
+    """Each parameter gets its own draw, whatever its order of magnitude, with the seed and the
+    realization as the synthesis noise: numpy.random.default_rng([seed, realization])."""
+    parameterization = _build({
+        "reparameterization": "log",
+        "priors": {
+            "a": {"mean": 1e7, "relative_stddev": 0.1},
+            "b": {"mean": 1e-3, "relative_stddev": 0.1},
+            "c": {"mean": 1.0, "relative_stddev": 0.1, "reparameterization": "multiplicative"},
+        },
+    })
+    options = UniformStartOptions(type="uniform", relative_half_width=0.3, seed=5)
+
+    start = parameterization.draw_start(options, 2)
+
+    offsets = np.random.default_rng([5, 2]).uniform(-1.0, 1.0, 3) * 0.3
+    anchors = np.array([0.0, 0.0, 1.0])  # multiplicative: at 1
+    np.testing.assert_array_equal(start, offsets + anchors)
+    assert len(set(offsets)) == 3
+
+
+def test_draw_normal_start():
+    """A normal start: in theta around the anchors, with the relative stddev; with the priors'
+    relative stddev, a draw from the prior."""
+    parameterization = _build({
+        "reparameterization": "log",
+        "priors": {
+            "a": {"mean": 1.0, "relative_stddev": 0.1},
+            "b": {"mean": 5.0, "relative_stddev": 0.1, "reparameterization": "multiplicative"},
+        },
+    })
+    options = NormalStartOptions(type="normal", relative_stddev=0.1, seed=0)
+
+    starts = np.array([parameterization.draw_start(options, r) for r in range(4000)])
+
+    np.testing.assert_allclose(starts.mean(axis=0), [0.0, 1.0], atol=0.01)
+    np.testing.assert_allclose(starts.std(axis=0), [0.1, 0.1], rtol=0.05)
+    expected = np.random.default_rng([0, 3]).normal(0.0, 1.0, 2) * 0.1 + [0.0, 1.0]
+    np.testing.assert_array_equal(starts[3], expected)
+
+
+def test_random_start_not_yet_for_additive_parameters():
+    """An absolute width would have to be given per parameter: not supported yet."""
+    parameterization = _build({
+        "reparameterization": "log",
+        "priors": {
+            "a": {"mean": 1.0, "relative_stddev": 0.1},
+            "b": {"mean": 0.0, "stddev": 0.5, "reparameterization": "additive"},
+        },
+    })
+    options = UniformStartOptions(type="uniform", relative_half_width=0.3)
+
+    with pytest.raises(StudyFileError, match=r"not yet additive ones \(b\)"):
+        parameterization.draw_start(options, 0)
+    with pytest.raises(StudyFileError, match="not yet additive"):
+        parameterization.start_range(options)

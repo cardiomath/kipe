@@ -508,6 +508,60 @@ class AccelerationOptions:
 
 
 @dataclass(frozen=True, config=_CONFIG)
+class UniformStartOptions:
+    r"""Random starts, uniform around the prior means.
+
+    Each parameter is drawn independently, uniformly in :math:`\theta` within
+    ``relative_half_width`` of its prior mean.
+    """
+
+    type: Literal["uniform"]
+    """Kind of the distribution."""
+
+    relative_half_width: PositiveFloat
+    r"""Half width of the interval, relative to the prior mean.
+
+    As the priors' ``relative_stddev``: e.g., 0.3 for :math:`\pm` 30 %, for ``log`` parameters
+    in :math:`\ln \phi`, i.e., within a factor of :math:`e^{0.3} \approx 1.35`. One value for
+    all parameters, whatever their order of magnitude."""
+
+    seed: Annotated[int, Field(ge=0)] = 0
+    """Seed of the draw, combined with the realization.
+
+    The draw of realization :math:`r` is ``numpy.random.default_rng([seed, r])``, so that each
+    realization starts elsewhere and the same realization always at the same point (also when
+    resumed). Another seed gives other starts for the same data, e.g., to separate the effect
+    of the start from that of the noise."""
+
+
+@dataclass(frozen=True, config=_CONFIG)
+class NormalStartOptions:
+    r"""Random starts, normally distributed around the prior means.
+
+    Each parameter is drawn independently from a normal distribution in :math:`\theta` around
+    its prior mean. With the priors' ``relative_stddev``, the starts are draws from the prior:
+    the twin experiment then matches the Bayesian setting, in which the truth is a draw from
+    the prior. The distribution is unbounded: rare starts are far from the mean.
+    """
+
+    type: Literal["normal"]
+    """Kind of the distribution."""
+
+    relative_stddev: PositiveFloat
+    r"""Standard deviation, relative to the prior mean.
+
+    As the priors' ``relative_stddev``, for ``log`` parameters in :math:`\ln \phi`."""
+
+    seed: Annotated[int, Field(ge=0)] = 0
+    """Seed of the draw, combined with the realization, as for ``uniform``."""
+
+
+type RandomStartOptions = Annotated[
+    UniformStartOptions | NormalStartOptions, Field(discriminator="type")
+]
+
+
+@dataclass(frozen=True, config=_CONFIG)
 class EstimationOptions:
     """Parameter estimation with the reduced-order unscented Kalman filter (ROUKF)."""
 
@@ -531,6 +585,16 @@ class EstimationOptions:
     """Optional SciPy-based acceleration, e.g., ``{memory: 5}``; omitted or null keeps
     ordinary ROUKF iterations.
     """
+
+    random_start: RandomStartOptions | None = None
+    r"""Optional random start of the first pass, one draw for each noise realization.
+
+    The draws are around the prior means, e.g., ``{type: uniform, relative_half_width: 0.3}``;
+    omitted or null starts at the prior means. The prior means remain the anchors of
+    :math:`\theta` and the priors' standard deviations are unchanged: only the start moves, and
+    all realizations share one :math:`\theta`. In a twin experiment with the prior means at
+    the truth, the realizations start at random distances and in random directions from it.
+    For ``log`` and ``multiplicative`` parameters (not yet for ``additive`` ones)."""
 
 
 @dataclass(frozen=True, config=_CONFIG)
